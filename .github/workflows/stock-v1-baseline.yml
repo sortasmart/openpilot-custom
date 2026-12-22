@@ -15,6 +15,7 @@ concurrency:
 env:
   CI: '1'
   PYTHONDONTWRITEBYTECODE: '1'
+  GIT_LFS_SKIP_SMUDGE: '1'
 
 jobs:
   safety:
@@ -32,6 +33,12 @@ jobs:
           test "$(git rev-parse HEAD)" = 8773a6b3f7a92479638e2e97829a10d067f61e27
           test "$(git -C opendbc_repo rev-parse HEAD)" = 66b4002800e30b0ca28f91f73e7dd872da147c76
           git submodule status --recursive
+          # Compare raw checkout bytes; stock uses its own LFS client, not the runner's global Git LFS filter.
+          git config --local filter.lfs.process ""
+          git config --local filter.lfs.clean cat
+          git config --local filter.lfs.smudge cat
+          git config --local filter.lfs.required false
+          git status --short
           test -z "$(git status --porcelain)"
       - name: Set up pinned Python and uv
         run: |
@@ -89,6 +96,12 @@ jobs:
           test "$(git rev-parse HEAD)" = 8773a6b3f7a92479638e2e97829a10d067f61e27
           test "$(git -C opendbc_repo rev-parse HEAD)" = 66b4002800e30b0ca28f91f73e7dd872da147c76
           git submodule status --recursive
+          # Compare raw checkout bytes; stock uses its own LFS client, not the runner's global Git LFS filter.
+          git config --local filter.lfs.process ""
+          git config --local filter.lfs.clean cat
+          git config --local filter.lfs.smudge cat
+          git config --local filter.lfs.required false
+          git status --short
           test -z "$(git status --porcelain)"
       - name: Set up pinned Python and uv
         run: |
