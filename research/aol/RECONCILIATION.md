@@ -46,3 +46,18 @@ FrogPilot's October 31 notes describe driver-distraction-related suspension, exp
 - [openpilot supported cars](https://docs.comma.ai/CARS/)
 
 The prior intent_preview.py remains an offline UI study; it is not a steering controller, evidence of hardware safety, or an AOL implementation.
+
+
+## Follow-up: public test evidence and reproducibility (December 22)
+
+The [public FrogPilot test workflow](https://github.com/FrogAi/FrogPilot/actions/workflows/tests.yaml) is marked disabled. Its latest visible test workflow run is dated November 1 and reports failure. The [run summary](https://github.com/FrogAi/FrogPilot/actions/runs/41360569066) attributes the failure to an approval expiring, not a demonstrated failing safety assertion. A December 17 [successful contributor branch update](https://github.com/FrogAi/FrogPilot/actions/runs/50000188367) is a branch-update workflow, not proof of passing application or vehicle safety tests. We did not find verified full-suite results for the exact source snapshots above. Other private or offline testing could exist; lack of public records is not proof that the software is unsafe.
+
+The available local Mac has Python 3.9.6, whereas the pinned upstream v1.0 requires Python 3.12.13. The local runtime lacks pytest, NumPy, Cap'n Proto bindings, CFFI, SCons and Docker. The published FrogPilot and upstream full suites were not executed in that environment; no new dependencies were installed. The earlier isolated preview tests were executed successfully, but do not address vehicle safety.
+
+### Evidence request for the maintainers (not sent)
+
+Could you share the release-to-source and firmware provenance for Always On Lateral on supported Hyundai vehicles, the applicable safety requirements/review, the complete recorded application and vehicle safety test results for that release, and whether equivalent coverage is planned for the openpilot 1.0 rebuild? We are evaluating the design for an independent offline research project and want to understand the validation evidence before any implementation or vehicle integration.
+
+### Next gate
+
+Collect maintainer evidence, then arrange an isolated, reproducible test environment matching the pinned software with a qualified automotive safety reviewer. Do not infer a passing test suite from compilation, branch updates, test files being present, or popularity. No road-ready change has been approved.
