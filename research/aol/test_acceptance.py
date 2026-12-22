@@ -1,0 +1,202 @@
+"""Independent acceptance checks for the offline intent study.
+
+Run from the repository root with Python 3.9+ and Git:
+    python3 -B research/aol/test_acceptance.py
+
+This suite confirms display semantics and checks that the research branch has
+not edited any files from the official v1.0 tree. It does not exercise actual
+vehicle interfaces, actuator commands or automotive safety firmware.
+"""
+import ast
+from dataclasses import fields, replace
+from itertools import product
+from pathlib import Path
+import subprocess
+import unittest
+
+from intent_preview import (
+    LateralDisplay, Preview, Sample, SpeedDisplay, SpeedPreference,
+    choose_preference, observe,
+)
+
+BASE = "8773a6b3f7a92479638e2e97829a10d067f61e27"
+ROOT = Path(__file__).resolve().parents[2]
+RESEARCH_PREFIX = "research/aol/"
+
+
+def git(*args):
+    return subprocess.check_output(
+        ["git", "-C", str(ROOT), *args], text=True,
+    )
+
+
+def trace(*samples, preference=SpeedPreference.STOCK):
+    state = Preview(preference=preference)
+    result = []
+    for sample in samples:
+        state = observe(state, sample)
+        result.append(state)
+    return result
+
+
+class ProductAcceptanceTests(unittest.TestCase):
+    def test_main_and_stock_acc_status_are_distinct(self):
+        states = trace(
+            Sample(), Sample(main=True),
+            Sample(main=True, stock_acc_reported_engaged=True),
+            Sample(main=True), Sample(),
+        )
+        self.assertEqual([s.selected for s in states],
+                         [False, True, True, True, False])
+        self.assertEqual([s.lateral for s in states], [
+            LateralDisplay.OFF, LateralDisplay.REQUESTED,
+            LateralDisplay.REQUESTED, LateralDisplay.REQUESTED,
+            LateralDisplay.OFF,
+        ])
+        self.assertEqual([s.speed for s in states], [
+            SpeedDisplay.MANUAL, SpeedDisplay.MANUAL, SpeedDisplay.STOCK_ACC,
+            SpeedDisplay.MANUAL, SpeedDisplay.MANUAL,
+        ])
+
+    def test_pedals_do_not_erase_selected_intent_or_show_active_steering(self):
+        for pedal in ("brake", "accelerator"):
+            with self.subTest(pedal=pedal):
+                before, during, after = trace(
+                    Sample(main=True, stock_acc_reported_engaged=True),
+                    Sample(main=True, **{pedal: True}),
+                    Sample(main=True),
+                )
+                self.assertTrue(before.selected and during.selected and after.selected)
+                self.assertEqual(during.lateral, LateralDisplay.SUSPENDED)
+                self.assertEqual(after.lateral, LateralDisplay.SUSPENDED)
+                self.assertEqual(during.speed, SpeedDisplay.OVERRIDE)
+                self.assertEqual(after.speed, SpeedDisplay.MANUAL)
+
+    def test_cancel_and_steering_override_remain_suspended_after_release(self):
+        for interruption in ("cancel", "steering_override"):
+            with self.subTest(interruption=interruption):
+                states = trace(
+                    Sample(main=True),
+                    Sample(main=True, **{interruption: True}),
+                    Sample(main=True, stock_acc_reported_engaged=True),
+                )
+                self.assertEqual(states[-1].lateral, LateralDisplay.SUSPENDED)
+
+    def test_invalid_main_off_sample_does_not_clear_previous_interruption(self):
+        states = trace(
+            Sample(main=True, brake=True),
+            Sample(main=False, valid=False),
+            Sample(main=True),
+        )
+        self.assertEqual(states[1].lateral, LateralDisplay.UNAVAILABLE)
+        self.assertFalse(states[1].selected)
+        self.assertEqual(states[2].lateral, LateralDisplay.SUSPENDED)
+
+    def test_fault_and_driver_readiness_take_precedence_over_speed_engagement(self):
+        for failure in ({"fault": True}, {"valid": False}, {"driver_ready": False}):
+            for preference in SpeedPreference:
+                with self.subTest(failure=failure, preference=preference):
+                    states = trace(
+                        Sample(main=True, stock_acc_reported_engaged=True),
+                        Sample(main=True, stock_acc_reported_engaged=True,
+                               brake=True, **failure),
+                        Sample(main=True, stock_acc_reported_engaged=True),
+                        preference=preference,
+                    )
+                    self.assertEqual(states[1].lateral, LateralDisplay.UNAVAILABLE)
+                    self.assertEqual(states[1].speed, SpeedDisplay.UNKNOWN)
+                    self.assertEqual(states[2].lateral, LateralDisplay.SUSPENDED)
+                    self.assertEqual(states[2].preference, preference)
+
+    def test_stale_stock_acc_signal_does_not_override_main_off(self):
+        state = observe(Preview(), Sample(main=False, stock_acc_reported_engaged=True))
+        self.assertEqual(state.lateral, LateralDisplay.OFF)
+        self.assertEqual(state.speed, SpeedDisplay.MANUAL)
+
+    def test_study_preference_never_changes_reported_drive_status(self):
+        keys = [f.name for f in fields(Sample)]
+        for bits in product((False, True), repeat=len(keys)):
+            sample = Sample(**dict(zip(keys, bits)))
+            for suspended in (False, True):
+                stock = observe(Preview(requires_rearm=suspended), sample)
+                study = observe(
+                    Preview(requires_rearm=suspended, preference=SpeedPreference.OPENPILOT),
+                    sample,
+                )
+                self.assertEqual(replace(study, preference=SpeedPreference.STOCK), stock)
+
+    def test_study_preference_changes_only_under_documented_conditions(self):
+        original = Preview()
+        keys = ("parked", "valid", "main", "stock_acc_reported_engaged",
+                "fault", "driver_ready")
+        for bits in product((False, True), repeat=len(keys)):
+            sample = Sample(**dict(zip(keys, bits)))
+            permitted = (sample.parked and sample.valid and not sample.main
+                         and not sample.stock_acc_reported_engaged
+                         and not sample.fault and sample.driver_ready)
+            if permitted:
+                changed = choose_preference(original, sample, SpeedPreference.OPENPILOT)
+                self.assertEqual(replace(changed, preference=SpeedPreference.STOCK), original)
+            else:
+                with self.assertRaises(ValueError):
+                    choose_preference(original, sample, SpeedPreference.OPENPILOT)
+
+    def test_no_automatic_display_rearm_across_all_interruption_sequences(self):
+        events = ("brake", "accelerator", "cancel", "steering_override", "fault")
+        for bits in product((False, True), repeat=len(events)):
+            if not any(bits):
+                continue
+            interrupted = Sample(main=True, **dict(zip(events, bits)))
+            states = trace(Sample(main=True), interrupted,
+                           Sample(main=True), Sample(main=True), Sample(main=True))
+            self.assertIn(states[1].lateral,
+                          (LateralDisplay.SUSPENDED, LateralDisplay.UNAVAILABLE))
+            self.assertTrue(all(s.lateral == LateralDisplay.SUSPENDED for s in states[2:]))
+
+    def test_valid_off_then_on_resets_mock_request_only(self):
+        states = trace(Sample(main=True, brake=True), Sample(), Sample(main=True))
+        self.assertEqual([s.lateral for s in states], [
+            LateralDisplay.SUSPENDED, LateralDisplay.OFF, LateralDisplay.REQUESTED,
+        ])
+        self.assertEqual(states[-1].speed, SpeedDisplay.MANUAL)
+
+
+class IsolationAndBaselineTests(unittest.TestCase):
+    def test_preview_has_no_vehicle_interface_imports(self):
+        source = (ROOT / RESEARCH_PREFIX / "intent_preview.py").read_text()
+        syntax = ast.parse(source)
+        modules = set()
+        for node in ast.walk(syntax):
+            if isinstance(node, ast.Import):
+                modules.update(alias.name for alias in node.names)
+            elif isinstance(node, ast.ImportFrom):
+                self.assertEqual(node.level, 0)
+                modules.add(node.module)
+        self.assertLessEqual(modules, {"dataclasses", "enum", "itertools", "unittest"})
+
+    def test_preview_output_schema_is_display_only(self):
+        self.assertEqual({f.name for f in fields(Preview)}, {
+            "selected", "requires_rearm", "lateral", "speed", "preference",
+        })
+
+    def test_official_release_commit_is_in_current_branch_history(self):
+        self.assertEqual(git("rev-parse", BASE + "^{commit}").strip(), BASE)
+        subprocess.run(
+            ["git", "-C", str(ROOT), "merge-base", "--is-ancestor", BASE, "HEAD"],
+            check=True,
+        )
+
+    def test_upstream_tree_unchanged_except_added_research_files(self):
+        for entry in git("diff", "--name-status", "--no-renames", BASE, "--").splitlines():
+            kind, path = entry.split("\t", 1)
+            with self.subTest(path=path):
+                self.assertEqual(kind, "A")
+                self.assertTrue(path.startswith(RESEARCH_PREFIX))
+
+    def test_no_untracked_files_outside_research(self):
+        paths = git("ls-files", "--others", "--exclude-standard").splitlines()
+        self.assertTrue(all(path.startswith(RESEARCH_PREFIX) for path in paths))
+
+
+if __name__ == "__main__":
+    unittest.main(verbosity=2)
