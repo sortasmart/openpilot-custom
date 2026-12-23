@@ -1,0 +1,23 @@
+name: Palisade speed setting
+on:
+  push:
+    paths:
+      - 'openpilot/selfdrive/ui/layouts/settings/developer.py'
+      - 'tools/sortasmart/test_speed_setting.py'
+      - '.github/workflows/palisade-speed.yml'
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test the settings dialog with simulated device services
+        run: python3 -B tools/sortasmart/test_speed_setting.py -v

@@ -75,11 +75,11 @@ class DeveloperLayout(Widget):
     )
 
     self._alpha_long_toggle = toggle_item(
-      lambda: tr("openpilot Longitudinal Control (Alpha)"),
-      description=lambda: tr(DESCRIPTIONS["alpha_longitudinal"]),
+      lambda: tr("Use openpilot speed control (Alpha)") if self._is_palisade() else tr("openpilot Longitudinal Control (Alpha)"),
+      description=self._speed_description,
       initial_state=self._params.get_bool("AlphaLongitudinalEnabled"),
       callback=self._on_alpha_long_enabled,
-      enabled=lambda: not ui_state.engaged,
+      enabled=self._can_change_speed_control,
     )
 
     self._ui_debug_toggle = toggle_item(
@@ -182,15 +182,36 @@ class DeveloperLayout(Widget):
     self._params.put_bool("LongitudinalManeuverMode", False, block=True)
     self._long_maneuver_toggle.action_item.set_state(False)
 
+  @staticmethod
+  def _is_palisade():
+    return ui_state.CP is not None and ui_state.CP.carFingerprint == "HYUNDAI_PALISADE"
+
+  def _speed_description(self):
+    warning = tr(DESCRIPTIONS["alpha_longitudinal"])
+    if not self._is_palisade():
+      return warning
+    return warning + "<br><br>" + tr("Off uses Hyundai Smart Cruise Control (default). On uses openpilot for acceleration and braking.")
+
+  def _can_change_speed_control(self):
+    cp = ui_state.CP
+    return (cp is not None and cp.alphaLongitudinalAvailable and not self._is_release
+            and not ui_state.engaged and (not self._is_palisade() or ui_state.is_offroad()))
+
   def _on_alpha_long_enabled(self, state: bool):
+    if not self._can_change_speed_control():
+      self._update_toggles()
+      return
+
+    fingerprint = ui_state.CP.carFingerprint
     if state:
       def confirm_callback(result: DialogResult):
-        if result == DialogResult.CONFIRM:
+        if (result == DialogResult.CONFIRM and self._can_change_speed_control()
+            and ui_state.CP.carFingerprint == fingerprint):
           self._params.put_bool("AlphaLongitudinalEnabled", True, block=True)
           self._params.put_bool("OnroadCycleRequested", True, block=True)
           self._update_toggles()
         else:
-          self._alpha_long_toggle.action_item.set_state(False)
+          self._update_toggles()
 
       # show confirmation dialog
       content = (f"<h1>{self._alpha_long_toggle.title}</h1><br>" +
