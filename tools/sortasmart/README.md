@@ -28,6 +28,8 @@ PYTHONPATH="$PWD:$PWD/opendbc_repo" python -B tools/sortasmart/aol_audit.py < ..
 
 Each observation is a valid safety report with exactly one matching Hyundai board and valid receive checks. It must have valid car state and control reports from the preceding 25 ms. The preceding half-second of vehicle states must have gaps no greater than 25 ms, speed above 2 m/s and constant MAIN, SCC and brake status. Windows cannot cross segment boundaries. Only segments reporting the Palisade with factory speed control qualify.
 
+For disagreements only, a separate diagnostic checks whether SCC changes in the next 100 ms. It does not modify the original observation. Short windows and invalid future data are reported separately.
+
 Missing groups have no qualifying observations. A missing permission or lateral count in a populated group means zero. Counts overlap in time. The safety permission flag can differ from a steering request. Neither establishes actual steering force. Invalid reports, unmatched reports, short history, and unstable or slow samples are counted separately.
 
 ## Release decision

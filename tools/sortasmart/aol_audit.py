@@ -58,6 +58,19 @@ def analyze(events):
       result[group + ' / permission'] += 1
     if commands[j][2]:
       result[group + ' / lateral'] += 1
+    if allowed != commands[j][2]:
+      # Diagnostic only. Never use later data to change a scored observation.
+      k = bisect_right(st, t + 100_000_000)
+      future = states[i:k]
+      if not all(x[1] for x in future) or any(not 0 < b[0] - a[0] <= 25_000_000 for a, b in zip(future, future[1:])):
+        reason = 'gap or invalid'
+      elif any(x[4] != scc for x in future):
+        reason = 'SCC changes within 100 ms'
+      elif st[k - 1] < t + 75_000_000:
+        reason = 'incomplete window'
+      else:
+        reason = 'no observed SCC change'
+      result[group + ' / disagreement / ' + reason] += 1
   return result
 
 

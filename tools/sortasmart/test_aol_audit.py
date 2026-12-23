@@ -75,6 +75,23 @@ class Audit(unittest.TestCase):
     items[0].carParams.openpilotLongitudinalControl = True
     self.assertEqual(analyze(items)["excluded_configuration"], 1)
 
+  def test_future_diagnostic_does_not_reclassify_observation(self):
+    for delay, reason in ((10, "SCC changes within 100 ms"), (100, "SCC changes within 100 ms"), (110, "no observed SCC change")):
+      with self.subTest(delay=delay):
+        items = fixture(allowed=True)
+        for offset in range(10, 121, 10):
+          items.append(event("carState", 600 + offset, canValid=True, vEgo=18.0, cruiseState=dict(available=True, enabled=offset >= delay)))
+        counts = analyze(items)
+        self.assertEqual(counts["MAIN only no brake / observations"], 1)
+        self.assertEqual(counts["MAIN only no brake / permission"], 1)
+        self.assertEqual(counts["MAIN only no brake / disagreement / " + reason], 1)
+
+  def test_diagnostic_rejects_gaps_and_short_windows(self):
+    items = fixture(allowed=True)
+    self.assertEqual(analyze(items)["MAIN only no brake / disagreement / incomplete window"], 1)
+    items.append(event("carState", 650, canValid=True, vEgo=18.0, cruiseState=dict(available=True, enabled=True)))
+    self.assertEqual(analyze(items)["MAIN only no brake / disagreement / gap or invalid"], 1)
+
   def test_archive_aggregate_only(self):
     raw = zstandard.ZstdCompressor().compress(b''.join(msg.to_bytes() for msg in fixture(scc=True, allowed=True)))
     buf = io.BytesIO()
