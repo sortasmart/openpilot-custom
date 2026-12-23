@@ -1,14 +1,14 @@
-name: Palisade speed setting and v1.0 regression tests
+name: Palisade integration and v1.0 regression tests
 
 on:
   push:
-    branches: [palisade-speed-v1.0]
+    branches: [palisade-integration-v1.0]
 
 permissions:
   contents: read
 
 concurrency:
-  group: palisade-speed
+  group: palisade-integration
   cancel-in-progress: false
 
 env:
@@ -60,6 +60,12 @@ jobs:
           python --version
           cd opendbc/safety/tests
           SAFETY_COVERAGE=0 python -m unittest discover -s .
+      - name: Check Palisade engagement and disengagement boundaries in stock safety
+        working-directory: opendbc_repo
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD"
+          SAFETY_COVERAGE=0 python -B ../tools/sortasmart/check_safety_contract.py -v
       - name: Run coverage-instrumented upstream unit suite
         working-directory: opendbc_repo
         run: |
@@ -116,12 +122,10 @@ jobs:
           echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
       - name: Install frozen openpilot dependencies
         run: uv sync --frozen --all-extras --python 3.12.13
-      - name: Test speed settings and pinned Palisade configuration
+      - name: Check settings, offline engagement, cancellation and log audit
         run: |
           source .venv/bin/activate
-          export PYTHONPATH="$PWD:$PWD/opendbc_repo"
-          python -B tools/sortasmart/test_speed_setting.py -v
-          python -B tools/sortasmart/test_speed_integration.py -v
+          bash tools/sortasmart/check_integration.sh
       - name: Build native test targets
         timeout-minutes: 12
         run: |
