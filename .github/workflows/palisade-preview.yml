@@ -1,0 +1,33 @@
+name: Palisade offline preview
+on:
+  push:
+    branches: [palisade-preview-v1.0]
+permissions:
+  contents: read
+env:
+  GIT_LFS_SKIP_SMUDGE: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+jobs:
+  research:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify pinned vehicle library and checkout
+        run: |
+          git config --local filter.lfs.process ""
+          git config --local filter.lfs.clean cat
+          git config --local filter.lfs.smudge cat
+          git config --local filter.lfs.required false
+          git submodule update --init --depth 1 opendbc_repo
+          test "$(git -C opendbc_repo rev-parse HEAD)" = 66b4002800e30b0ca28f91f73e7dd872da147c76
+      - name: Install research dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/research"
+          "$RUNNER_TEMP/research/bin/pip" install numpy==2.5.5 pycapnp==2.3.0 pycryptodome==3.23.0 tqdm==4.70.2 setproctitle==1.3.8 zstandard==0.26.0 jinja2==3.1.6
+          echo "$RUNNER_TEMP/research/bin" >> "$GITHUB_PATH"
+      - name: Test offline scenarios and generate reports with synthetic data
+        run: bash research/aol/run_offline.sh

@@ -257,7 +257,7 @@ class IsolationAndBaselineTests(unittest.TestCase):
             kind, path = entry.split("\t", 1)
             with self.subTest(path=path):
                 self.assertEqual(kind, "A")
-                self.assertTrue(path.startswith(RESEARCH_PREFIX))
+                self.assertTrue(path.startswith(RESEARCH_PREFIX) or path == ".github/workflows/palisade-preview.yml")
 
     def test_no_untracked_files_outside_research(self):
         paths = git("ls-files", "--others", "--exclude-standard").splitlines()

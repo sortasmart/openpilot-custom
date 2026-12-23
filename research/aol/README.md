@@ -155,3 +155,13 @@ reference is never reached after 4 s. The reference is a geometric illustration,
 not a safety limit. Numeric convergence checks establish consistency of the
 integrator only. The study cannot validate a driver response, steering torque,
 a real fault detector, a cruise implementation or vehicle safety.
+
+## Full-rate Palisade replay and automated checks
+
+See the [recorded-input method and aggregate findings](motion/REPLAY.md).
+Run `bash research/aol/run_offline.sh` from the repository root with Node,
+Python 3.12, the pinned opendbc submodule and the packages listed in the
+[preview workflow](../../.github/workflows/palisade-preview.yml). The suite
+uses synthetic inputs. Private driving records stay outside the checkout.
+The branch adds research files and one workflow. All original release files
+must remain unchanged.
