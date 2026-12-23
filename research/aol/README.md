@@ -165,3 +165,5 @@ Python 3.12, the pinned opendbc submodule and the packages listed in the
 uses synthetic inputs. Private driving records stay outside the checkout.
 The branch adds research files and one workflow. All original release files
 must remain unchanged.
+
+See the [integration review](INTEGRATION.md) for the stock behavior tests, recorded transitions and remaining hardware questions.
