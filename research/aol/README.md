@@ -89,7 +89,7 @@ scenarios are illustrative. The exercise does not simulate vehicle motion.
 
 The ten guides pair editorial product expectations with the revised
 display model. Custom sequences intentionally have no predetermined goal.
-The simulator opens on the steering example. The summary chart uses only
+The simulator opens on the manual-speed example. The summary chart uses only
 aggregate observations above 2 m/s with cruise available. No raw route
 data is included. Run the additional guide tests with Node 18 or newer
 after generating the HTML.
@@ -118,3 +118,15 @@ disengagement is a separate synthetic condition. The accelerator preference
 defaults off and is a per-sample study input, not a persistent vehicle setting.
 This preview models sustained inputs and does not replicate stock edge timing.
 No status in this guide establishes that torque is being applied.
+
+## Manual speed and cruise transitions
+
+Run `python3 -B research/aol/manual_speed_study.py < flags.jsonl` with the
+same filtered input format as the pedal study. The optional first argument
+sets the maximum pairing difference in milliseconds. Windows use 11
+consecutive matched observations centered on the first changed status,
+with 35 ms tolerance around the nominal 100 ms sampling grid. They require
+valid data above 2 m/s throughout. The stable counts describe overlapping
+windows. The SCC-off study separately counts windows containing braking.
+The prior-only comparison uses the latest report no later than the state
+within the tolerance. It is a sensitivity check, not a measure of causality.

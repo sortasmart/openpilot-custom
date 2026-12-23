@@ -44,6 +44,8 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 #observed{background:#edf5f1;border-radius:10px;padding:12px 15px;margin:12px 0;font-size:14px}
 #observed small{display:block;color:#226754;margin-bottom:4px}
 #evidenceTable{overflow:auto}
+details{margin-top:12px;border-radius:9px;background:#f3f6f5;padding:11px 14px;font-size:14px}
+summary{cursor:pointer;font-weight:600;color:#145c55}
 </style>
 <main>
 <header><b><i></i>Sorta Smart</b><span class="tag">Offline simulation</span></header>
@@ -81,7 +83,17 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 <table><thead><tr><th>Event</th><th>MAIN</th><th>SCC</th><th>Wheel input</th><th>AOL request</th><th>Speed</th></tr></thead><tbody id="history"></tbody></table></section>
 <section class="box evidence">
 <small>Palisade observations · 203 qualifying segments</small>
-<h2>What changed after a pedal press?</h2>
+<h2>Did lateral control stay active without cruise speed?</h2>
+<p>None of the 29,689 stable samples with MAIN available and SCC off showed active lateral control. With SCC engaged, all 48,580 stable samples showed it active.</p>
+<div class="history"><table><thead><tr><th>Recorded change</th><th>Cases</th><th>Lateral active 0.5 s before</th><th>Lateral active 0.5 s after</th></tr></thead>
+<tbody><tr><td>MAIN on, SCC stays off</td><td>6</td><td>0</td><td>0</td></tr>
+<tr><td>SCC on, MAIN stays on</td><td>45</td><td>0</td><td>45</td></tr>
+<tr><td>SCC off, MAIN stays on</td><td>52</td><td>52</td><td>0</td></tr></tbody></table></div>
+<p class="muted">Brake input appeared in 51 of the 52 SCC-off windows. These observations cannot isolate why lateral control stopped. The flag records software status, not applied torque.</p>
+<details><summary>Why the timing matters</summary>
+<p>Of 31,333 matched samples with MAIN available and SCC off, nine showed active lateral control. All nine came immediately before the first sample with SCC engaged. None occurred during a stable one-second window. Matching each state to a control report at or before it within 50 ms also found zero active reports in 10,378 matches.</p>
+<p>Each window uses 11 consecutive samples above 2 m/s in the same segment. Stable windows require both cruise flags to remain unchanged. Adjacent windows can overlap, so these are sample counts, not independent trials.</p></details>
+<br><h2>What changed after a pedal press?</h2>
 <p>Of 411 qualifying presses, 71 began with lateral control reported active. The other 340 started and ended with that flag off. These are software reports, not measurements of steering torque.</p>
 <div id="evidenceTable"><table><thead><tr><th>Input</th><th>Active 0.5 s before</th><th>Active 0.1 s after</th><th>Active 0.5 s after</th></tr></thead>
 <tbody><tr><td>Brake</td><td>49 of 193</td><td>0 of those 49</td><td>0 of those 49</td></tr>
@@ -133,6 +145,7 @@ const goalCopy=[
 function goalText(index,step){
  if(custom)return ['Custom sequence','Only guided examples have a stated product expectation.'];
  const title=goalCopy[index][step];
+ if(index===0 && step===2)return [title,'This example assumes no brake or Cancel input. Actual disengagement may involve both.'];
  if(title==='Steer by hand')return [title,'Driver input can coexist with assistance. The wheel remains under driver control.'];
  if(title==='Disengage')return [title,'This example includes a separate stop request.'];
  if(title==='Keep lane help' && index===4)return [title,'Releasing the wheel input does not require a new MAIN selection.'];
@@ -140,6 +153,12 @@ function goalText(index,step){
  if(title==='Driver override'||title==='Review required'||title==='Unavailable')return [title,'This example makes no assumption about resuming assistance.'];
  return [title,title==='Off'?'Turning MAIN off clears the selection.':'MAIN selects lane help independently of cruise speed.'];
 }
+const mainFindings=[
+ 'In six qualifying MAIN-on transitions with SCC off, lateral control was reported off throughout the following half second. Independent assistance is still a product goal.',
+ 'In 45 qualifying SCC engagements with MAIN already on, lateral control was reported active about half a second later in all 45.',
+ 'Lateral control was reported off about half a second after all 52 qualifying SCC exits. Braking appeared in 51 of those windows. This synthetic step isolates the SCC flag only.',
+ ''
+];
 const evidence={
  1:'In 49 qualifying brake presses with lateral control initially reported active, both lateral control and Hyundai SCC were reported off about 0.5 seconds later.',
  2:'In 196 qualifying accelerator presses with SCC and lateral control initially reported off, both were still reported off about 0.5 seconds later.',
@@ -181,7 +200,8 @@ function render(){
  el('steps').replaceChildren();
  if(!custom)guide().forEach(([title],i)=>{const btn=document.createElement('button');btn.setAttribute('aria-label','Step '+(i+1)+' · '+title);btn.title=title;btn.className=i===n-1?'now':i<n?'past':'';btn.onclick=()=>jump(i);el('steps').append(btn)});
  [el('goal').textContent,el('assumption').textContent]=goalText(el('scenario').selectedIndex,n-1);
- const finding=custom?'':evidence[el('scenario').selectedIndex];
+ const index=el('scenario').selectedIndex;
+ const finding=custom?'':index===0?mainFindings[n-1]:evidence[index];
  el('observed').hidden=!finding;
  el('finding').textContent=finding||'';
  stat('wheel',s.wheel,'');
@@ -198,7 +218,7 @@ labels.forEach((label,i)=>{const b=document.createElement('button');b.className=
 el('scenario').onchange=el('reset').onclick=()=>jump(0);
 el('next').onclick=()=>jump(stack.length);
 el('back').onclick=()=>{stack.pop();custom=stack.at(-1).custom;render()};
-el('scenario').selectedIndex=4;
-jump(1);
+el('scenario').selectedIndex=0;
+jump(0);
 </script>
 </html>
