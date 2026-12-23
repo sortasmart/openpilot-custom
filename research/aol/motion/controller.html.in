@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'">
+<title>Steering controller comparison · Sorta Smart</title>
+<style>/*STYLE*/
+.controls{grid-template-columns:2fr 1fr 1.4fr}
+.legend span:nth-child(3) i{border-top:2px dotted white}
+#chart{width:100%;height:270px;display:block;margin:10px 0}
+#result{margin-top:14px}#values{margin:14px 0;overflow:auto}
+table{width:100%;border-collapse:collapse;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+th,td{padding:10px;border-bottom:1px solid #e4eae7}th{font-size:12px;color:#536669}th:first-child,td:first-child{text-align:left}
+#cursor{width:100%;accent-color:#72e7d3}#clock{color:white}#event{padding:7px 13px}
+@media(max-width:620px){.controls{grid-template-columns:1fr 1fr}.controls label:first-child{grid-column:1/-1}.controls label:last-child{grid-column:auto}article{padding:6px}}
+</style>
+<main>
+<header><b><i></i>Sorta Smart</b><small class="tag">Offline · v1.0 component test</small></header>
+<h1>Steering controller comparison</h1>
+<p class="intro">The stock Palisade torque controller and a simplified reference follow the same synthetic bend. Speed, driver actions and vehicle response are scripted or modeled.</p>
+<div class="controls">
+<label>Scenario<select id="scenario"></select></label>
+<label>Initial speed<select id="speed"><option value="36">36 mph</option><option value="54" selected>54 mph</option><option value="72">72 mph</option></select></label>
+<label>Simulated steering response<select id="tau"><option value="0.1">0.10 s</option><option value="0.16" selected>0.16 s</option><option value="0.24">0.24 s</option></select></label>
+</div>
+<section class="board">
+<div class="row"><h2>Distance from lane center</h2><small>Left + &nbsp; / &nbsp; Right −</small></div>
+<p id="scene"></p>
+<div class="legend"><span><i></i>Stock torque controller</span><span><i></i>Limited reference</span><span id="old"><i></i>Original lab</span></div>
+<canvas id="chart" role="img" aria-label="Signed lane offset over 12 seconds. Each trace ends at the first crossing of the reference or at 12 seconds."></canvas>
+<div class="row"><button id="event">4 s</button><input id="cursor" type="range" min="0" max="1200" value="450" aria-label="Time in hundredths of a second"><output id="clock"></output></div>
+<p>Traces end at ±0.80 m. A blank interval means the model reached that reference. It does not predict a real lane departure.</p>
+</section>
+<section class="takeaway" id="result" aria-live="polite"><h2 id="headline"></h2><p id="meaning"></p></section>
+<article id="values"><table><thead><tr><th>Model</th><th>At cursor</th><th>Peak from 4 s</th><th>First ±0.80 m</th></tr></thead><tbody id="rows"></tbody></table></article>
+<details open><summary>What the comparison measures</summary>
+<p><b>Stock torque controller.</b> Unmodified v1.0 LatControlTorque, stock curvature limiting and the pinned Hyundai vehicle model. Steering feedback comes from the synthetic path. The controller uses the default Palisade tune and a fixed 0.10 s delay estimate. Its output passes through an idealized linear torque response and a first-order lag.</p>
+<p><b>Limited reference.</b> The same synthetic path tracker and stock curvature limiter, with a direct curvature response instead of the torque controller. The original lab trace has neither the limiter nor torque loop and is available only at the original 0.16 s response.</p>
+<p>The model starts 0.25 m left of center. The bend reaches 250 m radius. An assumed 3.6 m lane and 2.0 m vehicle width give a simple ±0.80 m offset reference ignoring yaw. Peaks are withheld for incomplete runs. All runs use 100 Hz steps.</p>
+<p>Engagement, driver priority and the one-second takeover delay are assumptions. No perception stack, hardware safety checks, real steering system, road grip, CAN commands or vehicle connection are present. This is a component test, not a validation of live AOL or a speed recommendation.</p></details>
+<footer>openpilot v1.0 · 8773a6b · opendbc 66b4002 · Palisade factory cruise configuration · no raw vehicle data</footer>
+</main>
+<script>
+const data=/*DATA*/,names=/*NAMES*/;
+const el=id=>document.getElementById(id);
+for(const [key,label] of Object.entries(names))el('scenario').add(new Option(label,key));
+const notes={bend:'Continuous tracking. The 4 s mark is a comparison point only.',steer:'From 4 to 7 s a scripted driver aims 0.5 m left of center. Driver input takes priority in the simulated vehicle.',gas:'From 4 s speed rises by 3 m/s over three seconds. Tracking stays requested.',brake:'At 4 s the model ends assistance and slows by 5 m/s over two seconds.',drop:'At 4 s the simulated cruise flag drops and the controller is marked inactive.',fault:'At 4 s a synthetic signal loss marks the controller inactive. This does not test fault detection.'};
+let series;
+const metres=n=>n==null?'—':(Math.abs(n)<.005?0:n).toFixed(2)+' m';
+function change(){
+ const key=el('scenario').value,speed=el('speed').value,tau=el('tau').value;
+ series=data[[key,speed,tau].join('-')];el('scene').textContent=notes[key];
+ el('old').hidden=series.length===2;
+ const early=series.slice(0,2).some(a=>a.length<=401);
+ el('cursor').value=early?150:450;
+ const transfer=['drop','brake','fault'].includes(key);
+ el('headline').textContent=early?'The bend exceeds the reference before 4 s':transfer?'The one-second handover dominates this comparison':key==='steer'?'The model gives the driver priority':'Compare the response to the same road';
+ el('meaning').textContent=early?'At 72 mph the tightest part of this bend calls for about 4.14 m/s² of lateral acceleration. The stock curvature helper caps its flat-road request at 3.00 m/s². This case cannot evaluate the later event.':transfer?'After simulated disengagement the wheel relaxes toward center until the scripted driver responds. Both traces share that assumption. Similar offsets do not establish that the vehicle would behave this way.':key==='steer'?'During the override the simulated driver determines the path. The controller continues computing, but this model cannot tell you how easy it is to steer against actual assistance.':'The two main traces use the same steering response time. Differences also depend on the simplified torque conversion and synthetic path tracker. Try changing response time.';
+ draw();
+}
+function draw(){
+ const n=+el('cursor').value;
+ el('clock').textContent=(n/100).toFixed(2)+' s';
+ el('rows').replaceChildren();
+ series.forEach((a,i)=>{
+  const row=document.createElement('tr');
+  for(const value of [['Stock torque controller','Limited reference','Original lab'][i],metres(a[n]),a.length===1201?metres(Math.max(...a.slice(400).map(Math.abs))):'—',a.length===1201?'None':((a.length-1)/100).toFixed(2)+' s']){
+   const cell=document.createElement('td');cell.textContent=value;row.append(cell);
+  }
+  el('rows').append(row);
+ });
+ const canvas=el('chart'),w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+ canvas.width=w*d;canvas.height=h*d;
+ const c=canvas.getContext('2d');c.scale(d,d);c.font='12px system-ui';
+ const x=i=>46+(w-65)*i/1200,y=v=>22+(h-51)*(1-v/.94)/2;
+ function line(a,b,e,f,color,dash=[]){c.beginPath();c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=1;c.moveTo(a,b);c.lineTo(e,f);c.stroke()}
+ c.fillStyle='#1b4047';c.fillRect(x(0),y(.8),x(1200)-x(0),y(-.8)-y(.8));
+ c.fillStyle='#c2dbdd';c.textAlign='right';
+ for(const v of [.8,.4,0,-.4,-.8]){line(x(0),y(v),x(1200),y(v),'#79959b',v?[3,4]:[]);c.fillText(v===0?'0 m':v.toFixed(1),39,y(v)+4)}
+ c.textAlign='center';for(let t=0;t<=12;t+=2)c.fillText(t+'s',x(t*100),h-7);
+ line(x(400),20,x(400),h-29,'#f0cc9f',[4,3]);c.fillText('4 s',x(400),13);
+ line(x(n),20,x(n),h-29,'white');
+ series.forEach((a,i)=>{
+  c.beginPath();c.setLineDash([[],[7,5],[2,5]][i]);c.lineWidth=[3.5,2.6,2][i];c.strokeStyle=['#64e0c9','#ffba71','white'][i];
+  a.forEach((v,j)=>j?c.lineTo(x(j),y(v)):c.moveTo(x(j),y(v)));c.stroke();
+  const j=Math.min(n,a.length-1);c.beginPath();c.arc(x(j),y(a[j]),5-i,0,Math.PI*2);c.fillStyle=c.strokeStyle;c.fill();
+ });
+}
+el('event').onclick=()=>{el('cursor').value=400;draw()};
+el('cursor').oninput=draw;
+for(const id of ['scenario','speed','tau'])el(id).onchange=change;
+window.onresize=draw;change();
+</script></html>
