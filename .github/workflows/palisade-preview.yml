@@ -31,3 +31,5 @@ jobs:
           echo "$RUNNER_TEMP/research/bin" >> "$GITHUB_PATH"
       - name: Test offline scenarios and generate reports with synthetic data
         run: bash research/aol/run_offline.sh
+      - name: Compare the pinned speed setting with engagement and CANCEL
+        run: bash research/aol/run_combined.sh

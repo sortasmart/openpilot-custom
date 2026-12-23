@@ -170,3 +170,9 @@ The branch adds research files and one workflow. All original release files
 must remain unchanged.
 
 See the [integration review](INTEGRATION.md) for the stock behavior tests, recorded transitions and remaining hardware questions.
+
+## Combined checks across branches
+
+Run `bash research/aol/run_combined.sh` after the offline suite, using a checkout containing the [speed setting revision](https://github.com/sortasmart/openpilot-custom/commit/5b11a46efd3d83ecba890a97c756aec0edd6d41d). The script reads the panel and two tests from that immutable Git revision into a temporary directory. It leaves the working tree and both branches unchanged. The hosted job fetches full history. A shallow clone may need the speed branch and its v1.0 ancestor first.
+
+The panel uses simulated parameter storage and GUI services. Each simulated restart rebuilds the pinned Hyundai configuration from the preference. A separate display study runs beside stock engagement logic. No device cycle, CAN traffic, actuator, safety firmware or physical handover is exercised. See the [release review](RELEASE_REVIEW.md).
