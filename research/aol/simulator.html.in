@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Always On Lateral · Sorta Smart</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#152c32;background:#f1f3ef;font:15px/1.48 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1120px;margin:auto;padding:22px 26px}header,nav,.line,.actions,.row{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:19px}b{font-weight:650}header b{font-size:18px;letter-spacing:-.5px}header i{display:inline-block;width:18px;height:14px;border:solid #067569;border-width:0 5px;transform:skew(-22deg);margin-right:10px}
+small,.tag,th{font:650 11px/1.4 ui-monospace,monospace;letter-spacing:1px;text-transform:uppercase}.tag{border:1px solid #b9ccc4;border-radius:30px;padding:6px 12px;color:#126455}
+.hero{position:relative;background:#142f38;color:#fff;border-radius:19px;overflow:hidden;padding:26px 30px}.hero svg{position:absolute;right:0;bottom:0;height:100%;max-width:50%}.hero div{position:relative;max-width:60%}
+h1,h2,p{margin:0}h1{font-size:clamp(31px,4vw,46px);letter-spacing:-1.9px;line-height:1.2;margin:7px 0}h2{font-size:19px;letter-spacing:-.45px}.hero small{color:#a0ddd0}.hero p{color:#d6e4e5}
+.grid{display:grid;grid-template-columns:1fr 303px;gap:16px;margin:16px 0}.box{background:white;border:1px solid #dce2de;border-radius:17px;padding:22px;min-width:0}
+button,select{font:inherit;font-weight:550;color:inherit;background:white;border:1px solid #cbd6d3;border-radius:9px;padding:9px 14px;cursor:pointer}
+button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disabled{opacity:.45;cursor:default}button:focus-visible,select:focus-visible{outline:3px solid #ecaa59;outline-offset:2px}
+.primary,.primary:hover{background:#086b61;color:white;border-color:#086b61}select{width:100%;font-size:17px;letter-spacing:-.25px}nav{margin:9px 0 15px}.muted,small,th{color:#54686b}.muted{font-size:13px}
+#steps{display:flex;gap:5px;margin:13px 0}#steps button{flex:1;padding:0;height:8px;border:0;background:#e3e9e6}#steps .past{background:#87bcb1}#steps .now{background:#006a5c}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin:17px 0 14px}.stat{padding:15px 12px;background:#f2f6f4;border-radius:11px}
+.stat strong{display:block;font-size:clamp(17px,2vw,22px);letter-spacing:-.6px;margin-top:5px}.stat em{font-size:12px;font-style:normal;color:#526567}
+.stat[data-tone=warn]{background:#fff1da;color:#844810}.stat[data-tone=on]{background:#e1f3ec;color:#065d52}
+#note{min-height:94px;background:#f3f6f8;padding:13px 16px;border-left:3px solid #457080;font-size:14px}#note b{display:block;margin-bottom:3px}
+.actions{justify-content:flex-start;margin-top:18px;flex-wrap:wrap}.actions span{margin-left:auto}aside p{margin:5px 0 12px}
+.row{border:0;background:none;padding:8px 0;width:100%;font-size:14px;text-align:left}.row:nth-child(3),.row:nth-child(7){border-top:1px solid #e0e6e4;border-radius:0;margin-top:6px;padding-top:14px}
+.row i{background:#d3dcda;width:36px;border-radius:14px;padding:3px}.row i:after{content:"";display:block;background:white;border-radius:50%;height:16px;width:16px;box-shadow:0 1px 3px #112b3033}.row[aria-pressed=true] i{background:#087467}.row[aria-pressed=true] i:after{margin-left:auto}
+.history{overflow:auto}table{width:100%;border-collapse:collapse;text-align:left;margin-top:10px;white-space:nowrap}td,th{padding:9px;border-bottom:1px solid #e4ebe7}td{font-size:14px}tbody tr:first-child{background:#f0f7f4}footer{padding:16px 3px;color:#526567;font-size:13px}
+@media(max-width:850px){.grid{grid-template-columns:1fr}.hero svg{max-width:40%}.hero div{max-width:70%}}
+@media(max-width:580px){main{padding:12px}.hero svg{display:none}.hero div{max-width:100%}.hero,.box{padding:16px}.stats{grid-template-columns:1fr}.stat{display:flex;align-items:center;justify-content:space-between;padding:9px}.stat em{display:none}.stat strong{margin:0}.actions span{width:100%;margin:0}.tag{font-size:10px}.line{flex-wrap:wrap}select{font-size:15px}}
+</style>
+<main>
+<header><b><i></i>Sorta Smart</b><span class="tag">Offline simulation</span></header>
+<section class="hero"><svg viewBox="0 0 500 180" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#275462"/><stop offset="1" stop-color="#93b4a6"/></linearGradient><linearGradient id="fade"><stop stop-color="#142f38"/><stop offset=".6" stop-color="#142f38" stop-opacity="0"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H500V180H0Z"/><circle cx="355" cy="66" r="39" fill="#ffc480"/>
+<path fill="#447579" d="M0 115L155 50 229 93 292 63 341 88 450 39 500 72V180H0Z"/>
+<path fill="#23545a" d="M0 90L138 82 260 109 314 91 391 107 500 68V180H0Z"/>
+<path fill="#0d4145" d="M0 117Q340 136 500 95V180H0Z"/>
+<path fill="#253d46" d="M305 110L90 180H500L333 110Z"/>
+<path stroke="#84dac9" stroke-width="3" fill="none" d="M308 111L131 180M330 111L480 180"/>
+<path stroke="#ecf4ea" stroke-width="3" stroke-dasharray="13 10" d="M316 114L259 180M324 114L373 180"/>
+<g transform="translate(287 125)"><rect x="4" y="27" width="53" height="16" rx="5" fill="#0e2028"/><path fill="#daeae7" d="M0 34V17L7 2Q30 -2 54 2L61 17V34Q31 39 0 34"/><path fill="#244453" d="M6 16L11 5Q30 2 50 5L55 16Z"/><path stroke="#e86b44" stroke-width="5" d="M2 22H14M47 22H59"/><path stroke="#65848b" stroke-width="4" d="M23 28H38"/></g><path fill="url(#fade)" d="M0 0H500V180H0Z"/></svg>
+<div><small>2022 Hyundai Palisade &nbsp; / &nbsp; Comma 3X</small><h1>Always On Lateral</h1><p>Explore how MAIN, cruise and pedal inputs affect the preview. No steering or speed commands are sent.</p></div></section>
+<div class="grid"><section class="box">
+<div class="line"><label for="scenario"><small>Guided scenario</small></label><span class="muted" id="source"></span></div>
+<nav><select id="scenario"></select></nav>
+<div id="steps"></div>
+<div aria-live="polite"><div class="line"><h2 id="event"></h2><span class="muted" id="position"></span></div>
+<div class="stats">
+<div class="stat"><small>AOL selection</small><strong id="selection"></strong><em>Driver preference</em></div>
+<div class="stat"><small>Lateral preview</small><strong id="lateral"></strong><em>Display only</em></div>
+<div class="stat"><small>Speed status</small><strong id="speed"></strong><em>Factory cruise input</em></div>
+</div>
+<div id="note"><b id="reason"></b><p id="detail"></p></div></div>
+<div class="actions"><button id="back">Back</button><button class="primary" id="next">Next step</button><button id="reset">Reset</button><span id="mode" class="muted"></span></div>
+</section>
+<aside class="box"><h2>Simulated inputs</h2><p class="muted">Change any switch to explore a custom sequence. Each change adds one sample.</p><div id="switches"></div></aside></div>
+<section class="box history"><div class="line"><h2>Sample history</h2><span class="muted">Newest first · up to 8 samples</span></div>
+<table><thead><tr><th>Event</th><th>MAIN</th><th>SCC</th><th>Selection</th><th>Lateral preview</th><th>Speed</th></tr></thead><tbody id="history"></tbody></table></section>
+<footer>MAIN represents cruise availability. SCC means Hyundai Smart Cruise Control. These examples model display behavior only. They do not establish whether steering is active or safe. No connection to your vehicle is required.</footer>
+</main>
+<script>
+const rows=/*ROWS*/, labels=/*LABELS*/;
+const scenarios=[
+['MAIN and independent cruise',[['MAIN on, manual speed',1],['Hyundai SCC engaged',3],['SCC disengaged, MAIN still on',1],['MAIN off',0]]],
+['Brake while using cruise',[['Cruise engaged',3],['Brake pressed, SCC disengaged',5],['Brake released',1],['MAIN off',0],['MAIN on again',1]]],
+['Accelerator with manual speed',[['MAIN on',1],['Accelerator pressed',9],['Accelerator released',1],['MAIN off',0],['MAIN on again',1]]],
+['MAIN off with delayed SCC report',[['Cruise engaged',3],['MAIN off, first delayed sample',2],['Second delayed sample',2],['SCC status settles',0]]],
+['Cancel and steering override',[['Cruise engaged',3],['Cancel pressed',17],['Cancel released',1],['MAIN off',0],['MAIN on',1],['Driver steering override',33],['Override released',1]]],
+['Signal loss and recovery',[['MAIN on',1],['Signal lost',257],['Signal restored',1],['MAIN off',0],['MAIN on',1],['Driver unavailable',129],['Driver ready again',1],['Fault reported',65]]]
+];
+const lat={OFF:'Off',REQUESTED:'Requested',SUSPENDED:'Suspended',UNAVAILABLE:'Unavailable'};
+const speeds={MANUAL:'Manual',STOCK_ACC:'Hyundai SCC',OVERRIDE:'Override',UNKNOWN:'Unknown'};
+function advance(prior,event){
+ const [title,mask]=event;
+ const [selected,latch,lateral,speed]=rows[mask+(prior?.latch?512:0)];
+ const choice=mask&256?'Unknown':selected?'Selected':'Off';
+ return {title,mask,choice,latch,lateral,speed};
+}
+function explain(s){
+ const m=s.mask;
+ if(s.lateral==='UNAVAILABLE')return ['Preview unavailable','Missing data, a fault or driver unavailability takes priority. Restoring the signal alone does not restore the request.'];
+ if(!(m&1)&&(m&2))return ['MAIN is off but SCC still reports engagement','The preview clears the selection immediately and marks speed unknown until the reports agree.'];
+ if(!(m&1))return ['MAIN clears the selection',s.latch?'An override is still present. This sample cannot reset the suspension.':'The simulated request is off. A clean MAIN-off sample clears any previous suspension.'];
+ if(m&48)return ['Driver override','Cancel or steering override suspends the preview. The MAIN selection remains visible.'];
+ if(m&12)return ['Product gap during pedal use','The goal is continued lane assistance during normal pedal use. The preview remembers the selection but suspends the request. It does not model steering torque.'];
+ if(s.latch)return ['Selection retained, request suspended','Releasing a pedal or clearing an interruption does not restore the request. In this simulation a clean MAIN off/on cycle resets it.'];
+ return ['Lane preference and speed are separate',m&2?'Hyundai SCC reports engagement. The lane preference stays selected independently.':'MAIN selects the lane preference while the driver manages speed. Requested does not mean the car is steering.'];
+}
+const el=id=>document.getElementById(id);
+let stack=[],custom=false;
+const guide=()=>scenarios[el('scenario').selectedIndex][1];
+function add(event){stack.push(advance(stack.at(-1),event))}
+function jump(n){custom=false;stack=[];guide().slice(0,n+1).forEach(add);render()}
+function flip(i){const mask=stack.at(-1).mask^(1<<i);custom=true;add([labels[i]+(mask&(1<<i)?' on':' off'),mask]);render()}
+function stat(id,value,tone){el(id).textContent=value;el(id).parentElement.dataset.tone=tone}
+function render(){
+ const s=stack.at(-1),n=stack.length;
+ el('source').textContent=custom?'Custom inputs':el('scenario').selectedIndex===3?'Recreated from Palisade logs':'Synthetic example';
+ el('event').textContent=s.title;
+ el('position').textContent=custom?'Sample '+n:'Step '+n+' of '+guide().length;
+ el('mode').textContent=custom?'Reset returns to the guide':'';
+ el('back').disabled=n===1;
+ el('next').disabled=custom||n===guide().length;
+ el('steps').replaceChildren();
+ if(!custom)guide().forEach(([title],i)=>{const btn=document.createElement('button');btn.setAttribute('aria-label','Step '+(i+1)+' · '+title);btn.title=title;btn.className=i===n-1?'now':i<n?'past':'';btn.onclick=()=>jump(i);el('steps').append(btn)});
+ stat('selection',s.choice,s.choice==='Selected'?'on':'');
+ stat('lateral',lat[s.lateral],s.lateral==='REQUESTED'?'on':s.lateral==='OFF'?'':'warn');
+ stat('speed',speeds[s.speed],['UNKNOWN','OVERRIDE'].includes(s.speed)?'warn':'');
+ [el('reason').textContent,el('detail').textContent]=explain(s);
+ Array.from(el('switches').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(!!(s.mask&(1<<i)))));
+ el('history').replaceChildren();
+ stack.slice(-8).reverse().forEach(r=>{const tr=document.createElement('tr');for(const v of [r.title,r.mask&1?'On':'Off',r.mask&2?'On':'Off',r.choice,lat[r.lateral],speeds[r.speed]]){const td=document.createElement('td');td.textContent=v;tr.append(td)}el('history').append(tr)});
+}
+scenarios.forEach(([name],i)=>el('scenario').add(new Option((i+1)+' · '+name,i)));
+labels.forEach((label,i)=>{const b=document.createElement('button');b.className='row';b.textContent=label;b.append(document.createElement('i'));b.onclick=()=>flip(i);el('switches').append(b)});
+el('scenario').onchange=el('reset').onclick=()=>jump(0);
+el('next').onclick=()=>jump(stack.length);
+el('back').onclick=()=>{stack.pop();render()};
+jump(0);
+</script>
+</html>

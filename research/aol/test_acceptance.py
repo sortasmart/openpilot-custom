@@ -111,7 +111,48 @@ class ProductAcceptanceTests(unittest.TestCase):
     def test_stale_stock_acc_signal_does_not_override_main_off(self):
         state = observe(Preview(), Sample(main=False, stock_acc_reported_engaged=True))
         self.assertEqual(state.lateral, LateralDisplay.OFF)
-        self.assertEqual(state.speed, SpeedDisplay.MANUAL)
+        self.assertEqual(state.speed, SpeedDisplay.UNKNOWN)
+
+    def test_palisade_two_sample_lag_on_main_off(self):
+        engaged = Sample(main=True, stock_acc_reported_engaged=True)
+        lag = replace(engaged, main=False)
+        for preference in SpeedPreference:
+            states = trace(engaged, lag, lag, Sample(), Sample(main=True), preference=preference)
+            self.assertEqual([s.speed for s in states], [
+                SpeedDisplay.STOCK_ACC, SpeedDisplay.UNKNOWN, SpeedDisplay.UNKNOWN,
+                SpeedDisplay.MANUAL, SpeedDisplay.MANUAL,
+            ])
+            self.assertEqual([s.lateral for s in states], [
+                LateralDisplay.REQUESTED, LateralDisplay.OFF, LateralDisplay.OFF,
+                LateralDisplay.OFF, LateralDisplay.REQUESTED,
+            ])
+            self.assertEqual([s.selected for s in states], [True, False, False, False, True])
+
+    def test_conflict_cannot_substitute_for_clean_off(self):
+        lag = Sample(stock_acc_reported_engaged=True)
+        for prior in (Sample(main=True), Sample(main=True, brake=True)):
+            states = trace(prior, lag, Sample(main=True))
+            self.assertTrue(states[1].requires_rearm)
+            self.assertEqual(states[-1].lateral, LateralDisplay.SUSPENDED)
+
+    def test_main_off_during_override_does_not_clear_suspension(self):
+        for name in ("brake", "accelerator", "cancel", "steering_override"):
+            off = Sample(**{name: True})
+            states = trace(Sample(main=True), off, Sample(main=True), Sample(), Sample(main=True))
+            self.assertEqual(states[1].lateral, LateralDisplay.OFF)
+            self.assertEqual(states[2].lateral, LateralDisplay.SUSPENDED)
+            self.assertEqual(states[4].lateral, LateralDisplay.REQUESTED)
+
+    def test_pedal_while_cruise_available_for_both_preferences(self):
+        for preference, pedal, engaged in product(SpeedPreference, ("brake", "accelerator"), (False, True)):
+            normal = Sample(main=True, stock_acc_reported_engaged=engaged)
+            before, during, after = trace(normal, replace(normal, **{pedal: True}), normal,
+                                          preference=preference)
+            self.assertTrue(before.selected and during.selected and after.selected)
+            self.assertEqual(during.speed, SpeedDisplay.OVERRIDE)
+            self.assertEqual(after.speed, before.speed)
+            self.assertEqual(after.lateral, LateralDisplay.SUSPENDED)
+            self.assertEqual(after.preference, preference)
 
     def test_study_preference_never_changes_reported_drive_status(self):
         keys = [f.name for f in fields(Sample)]

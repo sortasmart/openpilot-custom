@@ -19,15 +19,16 @@ fictional input; no commands are emitted to engage or resume ACC.
 
 | Scenario | Lateral request preview | Speed preview |
 | --- | --- | --- |
-| MAIN OFF | Off | Manual |
+| MAIN OFF, stock ACC disengaged, no override | Off | Manual |
+| MAIN OFF, stock ACC still reports engagement | Off | Unknown |
 | MAIN ON, stock ACC not engaged | Requested | Manual |
 | MAIN ON, stock ACC reports engagement | Requested | Stock ACC |
-| Brake, accelerator, cancel or steering override | Suspended | Driver override |
+| MAIN ON with brake, accelerator, cancel or steering override | Suspended | Driver override |
 | Override released while MAIN remains on | Still suspended | Reported speed mode |
 | Lost input, fault, or driver not ready | Unavailable | Unknown |
 | Explicit MAIN off then on, valid sample without override | Requested | Reported speed mode |
 
-MAIN off/on clears the mock suspension only; this is intentionally not a
+Only a valid, fault-free MAIN off sample with the driver ready, ACC disengaged and no override clears the mock suspension. A conflicting report keeps it latched even if MAIN immediately returns. This affects the display only and this is intentionally not a
 real vehicle re-engagement procedure. The fixture's separate parked study
 setting lets users compare stock and openpilot longitudinal preferences
 without changing the actual longitudinal controller.
@@ -52,7 +53,8 @@ or connect this preview to a real car.
 From repository root, using Python 3.9+ (no additional dependencies):
 
 ```sh
-python3 research/aol/intent_preview.py
+python3 -B research/aol/intent_preview.py
+python3 -B research/aol/test_acceptance.py
 ```
 
 Tests cover independent stock ACC reporting, manual speed, override and
@@ -61,7 +63,24 @@ and an exhaustive binary-input sweep. These tests validate the
 preview's UI semantics only; they are not vehicle safety certification,
 actual Hyundai signal validation or a road-readiness test.
 
-Next: collect non-actuating, anonymized observations of OEM cruise and
-lane-assistance status, verify exact hardware/firmware configuration and
-compare the study assumptions with upstream documentation. Use only
-offline replay and simulator environments for any experimental work.
+The Palisade study reproduced a two-sample disagreement between cruise
+availability and engagement when MAIN turned off. The acceptance suite
+models this sequence with synthetic inputs. Raw logs stay outside this tree.
+The speed preference never changes what the simulated factory cruise reports.
+
+## Interactive display simulator
+
+Run from the repository root. Choose a destination outside the checkout for
+the generated standalone HTML file so the isolation checks remain meaningful.
+
+```sh
+python3 -B research/aol/build_simulator.py ../AOL-simulator.html
+python3 -B -m unittest discover -s research/aol
+```
+
+Open the HTML in a browser. Next step advances the guide. Switches create a
+custom sample and Reset restarts the selected guide. The table covers 512
+combinations of input flags for each of two suspension histories. The browser
+shows an unknown selection when input is invalid. Scenario 4 reconstructs
+the observed signal sequence without embedding raw driving data. Other
+scenarios are illustrative. The exercise does not simulate vehicle motion.

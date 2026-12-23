@@ -63,8 +63,9 @@ def observe(previous: Preview, sample: Sample) -> Preview:
                    or sample.steering_override)
     # The selection and current request status are independent. A valid MAIN
     # off observation clears the selection; an interruption never auto-recovers.
-    rearm = previous.requires_rearm or interrupted or unavailable
-    if not sample.main and sample.valid and not unavailable:
+    conflict = not sample.main and sample.stock_acc_reported_engaged
+    rearm = previous.requires_rearm or interrupted or unavailable or conflict
+    if not sample.main and not unavailable and not conflict and not interrupted:
         rearm = False
 
     if unavailable:
@@ -78,7 +79,7 @@ def observe(previous: Preview, sample: Sample) -> Preview:
 
     # Report the fictional stock system's engagement, rather than initiating it
     # on SET/RESUME. Unknown and override states take precedence.
-    if unavailable:
+    if unavailable or conflict:
         speed = SpeedDisplay.UNKNOWN
     elif interrupted:
         speed = SpeedDisplay.OVERRIDE
@@ -150,7 +151,7 @@ class PreviewTests(unittest.TestCase):
         result = observe(Preview(), Sample(stock_acc_reported_engaged=True))
         self.assertFalse(result.selected)
         self.assertEqual(result.lateral, LateralDisplay.OFF)
-        self.assertEqual(result.speed, SpeedDisplay.MANUAL)
+        self.assertEqual(result.speed, SpeedDisplay.UNKNOWN)
 
     def test_study_preference_is_parked_only_and_has_no_control_effect(self):
         for sample in (Sample(), Sample(parked=True, main=True),
