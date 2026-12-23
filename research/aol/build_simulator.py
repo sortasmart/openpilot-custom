@@ -22,9 +22,9 @@ def sample(mask):
 def table():
     rows = []
     size = 1 << len(FIELDS)
-    for i in range(2 * size):
-        state = observe(Preview(requires_rearm=i >= size), sample(i % size))
-        rows.append([state.selected, state.requires_rearm, state.lateral.name, state.speed.name])
+    for i in range(3 * size):
+        state = observe(Preview(requires_rearm=i >= size, cancelled=i >= 2 * size), sample(i % size))
+        rows.append([state.selected, state.requires_rearm, state.lateral.name, state.speed.name, state.cancelled])
     return rows
 
 

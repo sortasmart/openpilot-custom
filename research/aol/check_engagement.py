@@ -168,12 +168,18 @@ class Engagement(unittest.TestCase):
     b.engage()
     self.assertEqual(b.step(button="cancel", pressed=True, scc=True), (True, False))
     self.assertNotIn("buttonCancel", b.names)
+    self.assertTrue(b.preview.cancelled)
+    self.assertFalse(b.preview.selected)
+    self.assertEqual(b.preview.speed.name, "SCC_REPORTED")
     self.assertEqual(b.step(scc=False), (False, False))
     self.assertIn("pcmDisable", b.names)
     b = Bench(True)
     b.engage()
     self.assertEqual(b.step(button="cancel", pressed=True), (False, False))
     self.assertIn("buttonCancel", b.names)
+    self.assertEqual(b.preview.lateral, LateralDisplay.OFF)
+    self.assertEqual(b.step(), (False, False))
+    self.assertFalse(b.preview.selected)
 
   def test_faults_and_corrupt_input(self):
     for op in (False, True):

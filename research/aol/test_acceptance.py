@@ -73,7 +73,7 @@ class ProductAcceptanceTests(unittest.TestCase):
                 self.assertEqual(during.speed, SpeedDisplay.OVERRIDE)
                 self.assertEqual(after.speed, SpeedDisplay.MANUAL)
 
-    def test_cancel_and_steering_disengage_remain_suspended_after_release(self):
+    def test_cancel_clears_selection_while_steering_disengage_suspends(self):
         for interruption in ("cancel", "steering_disengage"):
             with self.subTest(interruption=interruption):
                 states = trace(
@@ -81,7 +81,24 @@ class ProductAcceptanceTests(unittest.TestCase):
                     Sample(main=True, **{interruption: True}),
                     Sample(main=True, stock_acc_reported_engaged=True),
                 )
-                self.assertEqual(states[-1].lateral, LateralDisplay.SUSPENDED)
+                if interruption == "cancel":
+                    self.assertTrue(all(s.cancelled and not s.selected and s.lateral == LateralDisplay.OFF for s in states[1:]))
+                    self.assertEqual(states[-1].speed, SpeedDisplay.SCC_REPORTED)
+                else:
+                    self.assertEqual(states[-1].lateral, LateralDisplay.SUSPENDED)
+
+    def test_cancel_precedes_all_inputs_in_either_speed_preference(self):
+        keys = [f.name for f in fields(Sample) if f.name != "cancel"]
+        for bits in product((False, True), repeat=len(keys)):
+            sample = Sample(cancel=True, **dict(zip(keys, bits)))
+            for preference in SpeedPreference:
+                state = observe(Preview(selected=True, preference=preference), sample)
+                self.assertFalse(state.selected)
+                self.assertTrue(state.cancelled and state.requires_rearm)
+                self.assertIn(state.lateral, (LateralDisplay.OFF, LateralDisplay.UNAVAILABLE))
+                self.assertNotEqual(state.speed, SpeedDisplay.STOCK_ACC)
+                self.assertEqual(state.preference, preference)
+                self.assertEqual(observe(state, Sample(main=True)).lateral, LateralDisplay.OFF)
 
     def test_steering_input_does_not_change_speed_or_request(self):
         for engaged in (False, True):
@@ -105,7 +122,8 @@ class ProductAcceptanceTests(unittest.TestCase):
                       {"valid": False}, {"fault": True}, {"driver_ready": False}):
             states = trace(Sample(main=True, **event), Sample(main=True, steering_input=True),
                            Sample(main=True, accelerator=True), Sample(main=True))
-            self.assertTrue(all(s.lateral == LateralDisplay.SUSPENDED for s in states[1:]))
+            expected = LateralDisplay.OFF if event.get("cancel") else LateralDisplay.SUSPENDED
+            self.assertTrue(all(s.lateral == expected for s in states[1:]))
 
     def test_invalid_main_off_sample_does_not_clear_previous_interruption(self):
         states = trace(
@@ -165,7 +183,7 @@ class ProductAcceptanceTests(unittest.TestCase):
             off = Sample(**{name: True})
             states = trace(Sample(main=True, brake=True), off, Sample(main=True), Sample(), Sample(main=True))
             self.assertEqual(states[1].lateral, LateralDisplay.OFF)
-            self.assertEqual(states[2].lateral, LateralDisplay.SUSPENDED)
+            self.assertEqual(states[2].lateral, LateralDisplay.OFF if name == "cancel" else LateralDisplay.SUSPENDED)
             self.assertEqual(states[4].lateral, LateralDisplay.REQUESTED)
 
     def test_pedal_while_cruise_available_for_both_preferences(self):
@@ -215,9 +233,9 @@ class ProductAcceptanceTests(unittest.TestCase):
             interrupted = Sample(main=True, **dict(zip(events, bits)))
             states = trace(Sample(main=True), interrupted,
                            Sample(main=True), Sample(main=True), Sample(main=True))
-            self.assertIn(states[1].lateral,
-                          (LateralDisplay.SUSPENDED, LateralDisplay.UNAVAILABLE))
-            self.assertTrue(all(s.lateral == LateralDisplay.SUSPENDED for s in states[2:]))
+            expected = LateralDisplay.OFF if interrupted.cancel else LateralDisplay.SUSPENDED
+            self.assertIn(states[1].lateral, (expected, LateralDisplay.UNAVAILABLE))
+            self.assertTrue(all(s.lateral == expected for s in states[2:]))
 
     def test_valid_off_then_on_resets_mock_request_only(self):
         states = trace(Sample(main=True, brake=True), Sample(), Sample(main=True))
@@ -242,7 +260,7 @@ class IsolationAndBaselineTests(unittest.TestCase):
 
     def test_preview_output_schema_is_display_only(self):
         self.assertEqual({f.name for f in fields(Preview)}, {
-            "selected", "requires_rearm", "lateral", "speed", "preference",
+            "selected", "cancelled", "requires_rearm", "lateral", "speed", "preference",
         })
 
     def test_official_release_commit_is_in_current_branch_history(self):

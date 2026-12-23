@@ -29,6 +29,7 @@ class SpeedDisplay(str, Enum):
     MANUAL = "Manual speed (preview)"
     STOCK_ACC = "Stock ACC reported engaged (preview)"
     OVERRIDE = "Driver override (preview)"
+    SCC_REPORTED = "SCC still reported after CANCEL"
     UNKNOWN = "Speed status unavailable"
 
 
@@ -52,6 +53,7 @@ class Sample:
 @dataclass(frozen=True)
 class Preview:
     selected: bool = False
+    cancelled: bool = False
     requires_rearm: bool = False
     lateral: LateralDisplay = LateralDisplay.OFF
     speed: SpeedDisplay = SpeedDisplay.MANUAL
@@ -73,9 +75,11 @@ def observe(previous: Preview, sample: Sample) -> Preview:
     if clean_off and not unavailable and not conflict:
         rearm = False
 
+    cancelled = sample.cancel or (previous.cancelled and rearm)
+
     if unavailable:
         lateral = LateralDisplay.UNAVAILABLE
-    elif not sample.main:
+    elif cancelled or not sample.main:
         lateral = LateralDisplay.OFF
     elif rearm:
         lateral = LateralDisplay.SUSPENDED
@@ -86,6 +90,8 @@ def observe(previous: Preview, sample: Sample) -> Preview:
     # on SET/RESUME. Unknown and override states take precedence.
     if unavailable or conflict:
         speed = SpeedDisplay.UNKNOWN
+    elif cancelled:
+        speed = SpeedDisplay.SCC_REPORTED if sample.stock_acc_reported_engaged else SpeedDisplay.MANUAL
     elif interrupted or sample.accelerator:
         speed = SpeedDisplay.OVERRIDE
     elif sample.main and sample.stock_acc_reported_engaged:
@@ -94,7 +100,8 @@ def observe(previous: Preview, sample: Sample) -> Preview:
         speed = SpeedDisplay.MANUAL
 
     return Preview(
-        selected=sample.main and sample.valid,
+        selected=sample.main and sample.valid and not cancelled,
+        cancelled=cancelled,
         requires_rearm=rearm,
         lateral=lateral,
         speed=speed,
@@ -129,7 +136,7 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result.lateral, LateralDisplay.REQUESTED)
 
     def test_disengagement_suspends_and_release_does_not_rearm(self):
-        for name in ("brake", "cancel", "steering_disengage"):
+        for name in ("brake", "steering_disengage"):
             with self.subTest(name=name):
                 requested = observe(Preview(), Sample(main=True))
                 result = observe(requested, Sample(main=True, **{name: True}))
@@ -142,6 +149,20 @@ class PreviewTests(unittest.TestCase):
                 self.assertEqual(off.lateral, LateralDisplay.OFF)
                 self.assertEqual(observe(off, Sample(main=True)).lateral,
                                  LateralDisplay.REQUESTED)
+
+    def test_cancel_is_full_off_until_clean_reselection(self):
+        state = observe(Preview(), Sample(main=True, stock_acc_reported_engaged=True))
+        for sample in (Sample(main=True, cancel=True), Sample(main=True), Sample(valid=False),
+                       Sample(main=True, accelerator=True), Sample(main=True)):
+            state = observe(state, sample)
+            self.assertFalse(state.selected)
+            self.assertTrue(state.cancelled)
+            if sample.valid:
+                self.assertEqual(state.lateral, LateralDisplay.OFF)
+                self.assertEqual(state.speed, SpeedDisplay.MANUAL)
+        state = observe(state, Sample())
+        self.assertFalse(state.cancelled)
+        self.assertEqual(observe(state, Sample(main=True)).lateral, LateralDisplay.REQUESTED)
 
     def test_fault_or_invalid_sample_blocks_and_requires_rearm(self):
         for overrides in ({"fault": True}, {"driver_ready": False}, {"valid": False}):

@@ -118,16 +118,18 @@ const scenarios=[
 ['Accelerator with SCC engaged',[['Hyundai SCC engaged',3],['Accelerator pressed, SCC still reported',11],['Accelerator released',3],['MAIN off',0]]],
 ['Brake followed by cancel',[['MAIN on',1],['Brake pressed',5],['Cancel during braking',21],['Both released',1],['MAIN off',0]]],
 ['Accelerator disengagement enabled',[['Preference on, SCC engaged',1027],['Accelerator pressed, SCC off',1033],['Accelerator released',1025],['MAIN off',1024]]],
-['Separate steering disengagement signal',[['SCC engaged',3],['Driver steers',35],['Disengagement reported',545],['Wheel input released',1],['MAIN off',0]]]
+['Separate steering disengagement signal',[['SCC engaged',3],['Driver steers',35],['Disengagement reported',545],['Wheel input released',1],['MAIN off',0]]],
+['CANCEL with delayed SCC report',[['SCC engaged',3],['CANCEL pressed, SCC still reported',19],['CANCEL released, SCC still reported',3],['SCC reports off',1],['MAIN off',0],['MAIN on, manual speed',1]]]
 ];
 const lat={OFF:'Off',REQUESTED:'Requested',SUSPENDED:'Suspended',UNAVAILABLE:'Unavailable'};
-const speeds={MANUAL:'Manual',STOCK_ACC:'Hyundai SCC',OVERRIDE:'Override',UNKNOWN:'Unknown'};
+const speeds={MANUAL:'Manual',STOCK_ACC:'Hyundai SCC',OVERRIDE:'Override',SCC_REPORTED:'SCC still reported',UNKNOWN:'Unknown'};
 function advance(prior,event){
  const [title,mask]=event;
- const [selected,latch,lateral,speed]=rows[mask+(prior?.latch?rows.length/2:0)];
+ const history=prior?.cancelled?2:prior?.latch?1:0;
+ const [selected,latch,lateral,speed,cancelled]=rows[mask+history*rows.length/3];
  const choice=mask&256?'Unknown':selected?'Selected':'Off';
  const wheel=mask&256?'Unknown':mask&32?'Detected':'None';
- return {title,mask,choice,latch,lateral,speed,wheel};
+ return {title,mask,choice,latch,lateral,speed,wheel,cancelled};
 }
 // Editorial expectations for the guided examples only. No target controller.
 const goalCopy=[
@@ -135,17 +137,19 @@ const goalCopy=[
  ['Request lane help','Keep lane help','Keep lane help','Off','Request lane help'],
  ['Request lane help','Keep lane help','Keep lane help','Off','Request lane help'],
  ['Request lane help','Off','Off','Off'],
- ['Request lane help','Steer by hand','Keep lane help','Disengage','Review required','Off','Request lane help'],
+ ['Request lane help','Steer by hand','Keep lane help','Cancel both','Stay off','Off','Request lane help'],
  ['Request lane help','Unavailable','Review required','Off','Request lane help','Unavailable','Review required','Unavailable'],
  ['Request lane help','Keep lane help','Keep lane help','Off'],
- ['Request lane help','Keep lane help','Disengage','Review required','Off'],
+ ['Request lane help','Keep lane help','Cancel both','Stay off','Off'],
  ['Request lane help','Disengage','Review required','Off'],
- ['Request lane help','Steer by hand','Disengage','Review required','Off']
+ ['Request lane help','Steer by hand','Disengage','Review required','Off'],
+ ['Request lane help','Cancel both','Stay off','Stay off','Off','Request lane help']
 ];
 function goalText(index,step){
  if(custom)return ['Custom sequence','Only guided examples have a stated product expectation.'];
  const title=goalCopy[index][step];
  if(index===0 && step===2)return [title,'This example assumes no brake or Cancel input. Actual disengagement may involve both.'];
+ if(title==='Cancel both'||title==='Stay off')return [title,'CANCEL ends lateral assistance and speed control. Releasing it does not restart either.'];
  if(title==='Steer by hand')return [title,'Driver input can coexist with assistance. The wheel remains under driver control.'];
  if(title==='Disengage')return [title,'This example includes a separate stop request.'];
  if(title==='Keep lane help' && index===4)return [title,'Releasing the wheel input does not require a new MAIN selection.'];
@@ -169,9 +173,10 @@ const evidence={
 function explain(s){
  const m=s.mask;
  if(s.lateral==='UNAVAILABLE')return ['Preview unavailable','Missing data, a fault or driver unavailability takes priority. Restoring the signal alone does not restore the request.'];
+ if(s.cancelled && (m&2))return ['CANCEL requested for both systems','Hyundai still reports SCC engaged. The preview cannot confirm speed control is off.'];
+ if(s.cancelled)return ['CANCEL clears both selections','Steering assistance and speed control are both canceled in this example. Releasing CANCEL does not restart either. The preview requires a clean MAIN off/on cycle to select lane help again.'];
  if(!(m&1)&&(m&2))return ['MAIN is off but SCC still reports engagement','The preview clears the selection immediately and marks speed unknown until the reports agree.'];
  if(!(m&1))return ['MAIN clears the selection',s.latch?'An override is still present. This sample cannot reset the suspension.':'The simulated request is off. A clean MAIN-off sample clears any previous suspension.'];
- if(m&16)return ['Cancel suspends the request','Cancel is a separate disengagement input. Steering by hand alone does not have this effect.'];
  if(m&4)return ['Brake suspends the request','The selection stays visible. Continued lane assistance during braking remains an unvalidated goal.'];
  if(m&512)return ['Explicit disengagement','This signal suspends the request even if the driver is also turning the wheel. Normal steering input alone does not do this.'];
  if((m&8)&&(m&1024))return ['Accelerator disengagement enabled','This simulated preference suspends the request on accelerator use. It does not change your Comma settings.'];
@@ -207,7 +212,7 @@ function render(){
  stat('wheel',s.wheel,'');
  stat('selection',s.choice,s.choice==='Selected'?'on':'');
  stat('lateral',lat[s.lateral],s.lateral==='REQUESTED'?'on':s.lateral==='OFF'?'':'warn');
- stat('speed',speeds[s.speed],['UNKNOWN','OVERRIDE'].includes(s.speed)?'warn':'');
+ stat('speed',speeds[s.speed],['UNKNOWN','OVERRIDE','SCC_REPORTED'].includes(s.speed)?'warn':'');
  [el('reason').textContent,el('detail').textContent]=explain(s);
  Array.from(el('switches').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(!!(s.mask&(1<<i)))));
  el('history').replaceChildren();

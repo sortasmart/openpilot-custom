@@ -41,7 +41,7 @@ assert.equal(status('goal'), 'Steer by hand');
 assert.equal(status('wheel'), 'Detected');
 assert.equal(status('lateral'), 'Requested');
 assert.equal(status('speed'), 'Hyundai SCC');
-const lengths = [4,5,5,4,7,8,4,5,4,5];
+const lengths = [4,5,5,4,7,8,4,5,4,5,6];
 assert.equal(el('scenario').children.length, lengths.length);
 for (const [i, length] of lengths.entries()) {
   choose(i);
@@ -63,8 +63,17 @@ for (const [i, length] of lengths.entries()) {
       assert.equal(status('wheel'), step===1?'Detected':'None');
       assert.equal(status('speed'), 'Hyundai SCC');
     }
-    if (i === 7 && step === 2) assert.equal(status('goal'), 'Disengage');
-    if ((i===4 && [3,4].includes(step)) || (i===8 && [1,2].includes(step)) || (i===9 && [2,3].includes(step))) {
+    if ((i===4 && [3,4].includes(step)) || (i===7 && [2,3].includes(step)) || (i===10 && [1,2,3].includes(step))) {
+      assert.equal(status('goal'), step===(i===4?3:i===7?2:1)?'Cancel both':'Stay off');
+      assert.equal(status('selection'),'Off');
+      assert.equal(status('lateral'),'Off');
+      assert.equal(status('speed'),i===10 && step<3?'SCC still reported':'Manual');
+    }
+    if (i===10 && step===5) {
+      assert.equal(status('lateral'),'Requested');
+      assert.equal(status('speed'),'Manual');
+    }
+    if ((i===8 && [1,2].includes(step)) || (i===9 && [2,3].includes(step))) {
       assert.equal(status('lateral'), 'Suspended');
     }
     if (!el('next').disabled) click('next');
@@ -104,6 +113,7 @@ assert.equal(status('speed'), 'Override');
 assert.equal(status('wheel'), 'Detected');
 assert.equal(status('lateral'), 'Requested');
 el('switches').children[4].onclick();
-assert.equal(status('lateral'), 'Suspended');
+assert.equal(status('lateral'), 'Off');
+assert.equal(status('speed'),'SCC still reported');
 assert.equal(el('switches').children.length, 11);
-console.log('Passed 10 guides, 51 steps, 11 manual controls and combined overrides');
+console.log('Passed 11 guides, 57 steps, 11 manual controls and combined overrides');

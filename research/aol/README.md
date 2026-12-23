@@ -25,10 +25,13 @@ fictional input; no commands are emitted to engage or resume ACC.
 | MAIN ON, stock ACC reports engagement | Requested | Stock ACC |
 | Ordinary wheel input with MAIN on | Existing request unchanged | Reported speed mode |
 | Accelerator with disengagement preference off | Existing request unchanged | Driver override |
-| Brake, Cancel, explicit steering disengagement or accelerator with preference on | Suspended with MAIN on | Driver override |
-| Disengagement input released while MAIN remains on | Still suspended | Reported speed mode |
+| CANCEL pressed or released while MAIN stays on | Off, selection cleared | Manual if SCC reports off, otherwise flag continuing SCC |
+| Brake, explicit steering disengagement or accelerator with preference on | Suspended with MAIN on | Driver override |
+| Brake or explicit disengagement released while MAIN remains on | Still suspended | Reported speed mode |
 | Lost input, fault, or driver not ready | Unavailable | Unknown |
 | Explicit MAIN off then on, valid sample without override | Requested | Reported speed mode |
+
+CANCEL requests shutdown of both lateral assistance and speed control for either speed preference. Button release alone never reselects assistance. The preview keeps the parked preference unchanged. A simulated MAIN off/on cycle allows a fresh lateral selection without starting speed control.
 
 Only a valid, fault-free MAIN off sample with the driver ready, ACC disengaged and no override clears the mock suspension. A conflicting report keeps it latched even if MAIN immediately returns. This affects the display only and this is intentionally not a
 real vehicle re-engagement procedure. The fixture's separate parked study
@@ -82,12 +85,12 @@ python3 -B -m unittest discover -s research/aol
 
 Open the HTML in a browser. Next step advances the guide. Switches create a
 custom sample and Reset restarts the selected guide. The table covers 2,048
-combinations of input flags for each of two suspension histories. The browser
+combinations of input flags for each of three histories (ready, suspended, canceled). The browser
 shows an unknown selection when input is invalid. Scenario 4 reconstructs
 the observed signal sequence without embedding raw driving data. Other
 scenarios are illustrative. The exercise does not simulate vehicle motion.
 
-The ten guides pair editorial product expectations with the revised
+The eleven guides pair editorial product expectations with the revised
 display model. Custom sequences intentionally have no predetermined goal.
 The simulator opens on the manual-speed example. The summary chart uses only
 aggregate observations above 2 m/s with cruise available. No raw route
