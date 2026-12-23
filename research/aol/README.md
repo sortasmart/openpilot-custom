@@ -130,3 +130,28 @@ valid data above 2 m/s throughout. The stable counts describe overlapping
 windows. The SCC-off study separately counts windows containing braking.
 The prior-only comparison uses the latest report no later than the state
 within the tolerance. It is a sensitivity check, not a measure of causality.
+
+## Offline motion comparison
+
+From this directory run the following with Python 3.9 or newer.
+
+```sh
+python3 -B motion/build.py ../../../Lane-tracking-lab.html ../../../Motion-results.csv
+python3 -B -m unittest motion.test_motion
+```
+
+The two synthetic models compare requiring cruise with allowing an independent
+request. They share a road and a scripted speed profile, and neither imports
+the preview, openpilot or a vehicle interface. Driver override is assumed to
+have priority. Brake, Cancel, MAIN off, loss of lane signal and simulated
+driver unavailability terminate the assisted part of each run. The latter
+cases intentionally share a handover model. Only the brake case changes
+speed during that handover.
+
+The 324 rows include repeated trajectories when a selected delay or wheel
+assumption does not apply. They are a parameter sweep, not independent
+observations. Crossing times are seconds since the run began, blank if the
+reference is never reached after 4 s. The reference is a geometric illustration,
+not a safety limit. Numeric convergence checks establish consistency of the
+integrator only. The study cannot validate a driver response, steering torque,
+a real fault detector, a cruise implementation or vehicle safety.

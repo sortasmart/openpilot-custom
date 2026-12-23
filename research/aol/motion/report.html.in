@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Lane tracking lab · Sorta Smart</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f4ef;color:#143238;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+main{max-width:1160px;margin:auto;padding:24px}header,.row,.playback,.legend,.tabs{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:22px}header b{font-size:19px;letter-spacing:-.6px}header i{display:inline-block;width:18px;height:14px;border:solid #08786c;border-width:0 5px;transform:skew(-22deg);margin-right:10px}
+small,label,summary{font:650 11px/1.5 ui-monospace,monospace;text-transform:uppercase;letter-spacing:.8px}small,label{color:#496368}
+.tag{padding:5px 11px;border:1px solid #bfd0cb;border-radius:40px;color:#096b61}h1,h2,p{margin:0}h1{font-size:clamp(30px,4vw,44px);letter-spacing:-1.7px;line-height:1.15}h2{font-size:19px;letter-spacing:-.4px}
+.intro{color:#52686b;margin:6px 0 20px}.controls{display:grid;grid-template-columns:2fr 1fr 1fr 1.5fr;gap:12px;margin-bottom:16px}
+select,button{color:inherit;background:white;border:1px solid #cbd5d1;border-radius:9px;padding:11px;font:550 15px -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer}
+select{display:block;margin-top:5px;width:100%;min-width:0}label{min-width:0}
+button:hover,select:hover{border-color:#08786c}:focus-visible{outline:3px solid #ebae59;outline-offset:2px}
+.board{background:#112f38;color:white;border-radius:18px;padding:22px 24px}.board p{color:#c7dcdf;font-size:14px;max-width:88ch;margin:4px 0}
+.board small{color:#b8d1d4}.legend{justify-content:flex-start;flex-wrap:wrap;gap:10px 24px;font-size:13px;margin-top:18px}.legend i{width:22px;display:inline-block;vertical-align:middle;margin-right:7px;border-top:3px solid #64e0c9}.legend span:nth-child(2) i{border-top:3px dashed #ffba71}.legend span:nth-child(3) i{border-top:1px dotted #b3cdd1}
+#graph{width:100%;height:250px;display:block;margin:6px 0}.playback button{color:#13343b;padding:9px 16px;border:none}.playback button:first-child{background:#75ead2;min-width:87px}.playback input{flex:1;min-width:40px;accent-color:#76e6d1;cursor:pointer}
+output{font:600 14px ui-monospace,monospace;white-space:nowrap}.cards{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0}
+article,details,.takeaway{background:white;border:1px solid #dce2de;border-radius:15px;padding:17px 20px}
+article h2{border-left:5px solid #0b8c7d;padding-left:10px}article+article h2{border-color:#d58736}
+article .row{flex-wrap:wrap}.numbers{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin:13px 0 10px}.numbers strong{font-size:22px;display:block;letter-spacing:-.7px;font-variant-numeric:tabular-nums}
+.status{font-size:13px;color:#446168}article p{font-size:14px;color:#466066}.alert{color:#934503;font-weight:600}
+.takeaway{background:#e4efe8;border:0}.takeaway p,details p{margin-top:6px;max-width:98ch}details{margin:14px 0}summary{cursor:pointer;font-size:12px}footer{font-size:13px;color:#506567}
+@media(max-width:800px){.controls{grid-template-columns:1fr 1fr}.cards{grid-template-columns:1fr}main{padding:15px}.board{padding:17px}.row{flex-wrap:wrap}.playback{gap:8px}.playback button{padding:9px}.numbers strong{font-size:19px}}
+@media(max-width:490px){.controls{grid-template-columns:1fr 1fr}.controls label:first-child,.controls label:last-child{grid-column:1/-1}header b{font-size:16px}.tag{font-size:9px}#graph{height:220px}.playback{flex-wrap:wrap}.playback input{order:4;flex-basis:100%}.numbers small{font-size:10px}article{padding:13px}.legend{gap:5px 12px}}
+</style>
+<main>
+<header><b><i></i>Sorta Smart</b><small class="tag">Offline · synthetic model</small></header>
+<h1>Lane tracking lab</h1>
+<p class="intro">Compare two simulated steering strategies on the same bend. Neither runs openpilot or predicts how your Palisade will respond.</p>
+<div class="controls">
+<label>Scenario<select id="scene"></select></label>
+<label>Initial speed<select id="speed"><option value="36">36 mph</option><option value="54" selected>54 mph</option><option value="72">72 mph</option></select></label>
+<label>Driver delay<select id="delay"><option value="0.5">0.5 s</option><option value="1" selected>1.0 s</option><option value="1.5">1.5 s</option></select></label>
+<label>Wheel during handover<select id="hold"><option value="0">Returns toward center</option><option value="1">Holds last angle</option></select></label>
+</div>
+<section class="board"><div class="row"><h2 id="title"></h2><small id="speedNow"></small></div><p id="description"></p>
+<div class="legend"><span><i></i>Cruise required</span><span><i></i>Independent request</span><span><i></i>±0.80 m reference</span></div>
+<canvas id="graph" role="img" aria-label="Simulated center offset over 12 seconds, positive to the left. Values below follow the time slider."></canvas>
+<div class="playback"><button id="play">Play</button><button id="event">Event</button><input id="time" type="range" aria-label="Time in simulation" min="0" max="240" value="100"><output id="clock"></output></div></section>
+<div class="cards">
+<article><div class="row"><h2>Cruise required</h2><span class="status" id="status0"></span></div>
+<div class="numbers"><div><small>Offset now</small><strong id="offset0"></strong></div><div><small>Peak after 4 s</small><strong id="peak0"></strong></div><div><small>First ±0.8 m</small><strong id="cross0"></strong></div></div><p id="detail0"></p></article>
+<article><div class="row"><h2>Independent request</h2><span class="status" id="status1"></span></div>
+<div class="numbers"><div><small>Offset now</small><strong id="offset1"></strong></div><div><small>Peak after 4 s</small><strong id="peak1"></strong></div><div><small>First ±0.8 m</small><strong id="cross1"></strong></div></div><p id="detail1"></p></article>
+</div>
+<section class="takeaway"><h2 id="finding"></h2><p id="why"></p></section>
+<details><summary>How to interpret the experiment</summary>
+<p>The center offset is measured relative to the lane center, positive to the left. In a 3.6 m lane with an assumed 2.0 m wide vehicle, ±0.8 m puts one side at the line if the car is parallel to the lane. This simple reference ignores vehicle yaw and length. Crossing it is not a prediction of a lane departure.</p>
+<p>Both models start 0.25 m left of center. A kinematic bicycle follows a road with a 250 m radius bend and smooth entry and exit. The 2.9 m wheelbase is the only Palisade-specific model parameter. Speed follows a script. Each step updates the path from the wheel angle and feeds the new position and heading back into the steering calculation.</p>
+<p>When assistance stops, the driver is assumed to respond after the selected delay. The wheel either holds its last angle or relaxes toward zero with a 0.16 s time constant. The driver and assistance use different idealized tracking responses. These choices are illustrative. During deliberate steering input the driver takes priority immediately. Brake, Cancel, MAIN off, signal loss and attention lockout end assistance in both cases for the rest of the run.</p>
+<p>Computed at 100 Hz and displayed at 20 Hz. Peak and reference times use the full run after the event. Paths after a reference crossing are mathematical continuations only. There are no tires, traction limits, measured steering forces, lane perception, traffic, vehicle commands or real driver monitoring in this experiment.</p></details>
+<footer>Research only · 12 second runs · no device connection, vehicle logs or network access. Changing a setting selects a precomputed simulation.</footer>
+</main>
+<script>
+const scenes=/*SCENES*/,runs=/*RUNS*/;
+const $=id=>document.getElementById(id);
+for(const [key,[name]] of Object.entries(scenes))$('scene').add(new Option(name,key));
+$('scene').value='drop';
+let pair,frame,origin;
+const read=(i,h=$('hold').value)=>runs[[$('scene').value,$('speed').value,$('delay').value,h,i].join('-')];
+const metres=x=>(Math.abs(x)<0.005?0:x).toFixed(2)+' m';
+function load(){
+ stop();pair=[read(0),read(1)];
+ const scene=$('scene').value;
+ [$('title').textContent,$('description').textContent]=scenes[scene];
+ const gap=!['manual','steer','gas'].includes(scene);
+ $('delay').disabled=$('hold').disabled=!gap;
+ $('time').value=100;
+ $('finding').textContent=gap?'The wheel assumption changes the result':scene==='manual'?'Both paths have a steering source':'The two paths coincide';
+ $('why').textContent=gap?'For the cruise-required model, the peak offset is '+metres(read(0,0).peak)+' if the wheel returns toward center and '+metres(read(0,1).peak)+' if it holds its angle. '+(scene==='drop'?'The independent model keeps tracking because only the cruise flag changes.':'Both strategies stop assistance here, so their paths coincide.'):'Driver delay and handover settings are inactive here. '+(scene==='manual'?'The driver steers from the start in the first model. The second uses simulated assistance. Differences reflect assumed response times.':'The selected event has the same effect on both strategies.');
+ render();
+}
+function render(){
+ const n=+$('time').value;
+ $('clock').textContent=(n/20).toFixed(2)+' / 12 s';
+ $('speedNow').textContent=pair[0].data[n][1].toFixed(1)+' mph';
+ pair.forEach(({data,peak,cross},i)=>{
+  const [offset,,assist,driver,target]=data[n];
+  $('status'+i).textContent=driver?(assist?'Driver override':'Driver steering'):assist?'Model steering':'Waiting for driver';
+  $('offset'+i).textContent=metres(offset);
+  $('peak'+i).textContent=metres(peak);
+  $('cross'+i).textContent=cross===null?'None':cross.toFixed(2)+' s';
+  $('cross'+i).className=cross===null?'':'alert';
+  $('detail'+i).textContent=driver&&assist?'The driver model is aiming '+metres(target)+' left of center.':driver?'The driver model is tracking the centerline.':assist?'Simulated assistance is tracking the centerline.':$('hold').value==='1'?'The wheel angle is held during the gap.':'The wheel is relaxing toward center during the gap.';
+ });
+ draw(n);
+}
+function draw(n){
+ const canvas=$('graph'),w=canvas.clientWidth,h=canvas.clientHeight,d=devicePixelRatio||1;
+ canvas.width=w*d;canvas.height=h*d;
+ const c=canvas.getContext('2d');c.scale(d,d);c.font='12px system-ui';
+ const max=Math.max(1.05,...pair.map(r=>r.peak*1.13)),x=i=>48+(w-68)*i/240,y=v=>22+(h-51)*(1-v/max)/2;
+ function line(x1,y1,x2,y2,color,dash=[]){c.beginPath();c.setLineDash(dash);c.strokeStyle=color;c.lineWidth=1;c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke()}
+ c.fillStyle='#1b4047';c.fillRect(x(0),y(.8),x(240)-x(0),y(-.8)-y(.8));
+ c.fillStyle='#c2dbdd';c.textAlign='right';
+ for(const v of (max>2.1?[Math.floor(max),.8,0,-.8,-Math.floor(max)]:[.8,0,-.8])){line(x(0),y(v),x(240),y(v),'#79959b',v?[3,4]:[]);if(!(max>5 && v===0))c.fillText(v===0?'0 m':v.toFixed(1),40,y(v)+4)}
+ c.textAlign='center';
+ for(let t=0;t<=12;t+=2){c.fillText(t+'s',x(t*20),h-7)}
+ line(x(80),20,x(80),h-29,'#f0cc9f',[4,3]);c.fillText('Event',x(80),13);
+ pair.forEach(({data},i)=>{
+  c.beginPath();c.setLineDash(i?[6,5]:[]);c.lineWidth=i?2.5:3.5;c.strokeStyle=i?'#ffba71':'#64e0c9';
+  data.forEach(([v],j)=>j?c.lineTo(x(j),y(v)):c.moveTo(x(j),y(v)));c.stroke();
+ });
+ line(x(n),20,x(n),h-29,'#fff');
+ pair.forEach(({data},i)=>{c.beginPath();c.arc(x(n),y(data[n][0]),i?3:5,0,2*Math.PI);c.fillStyle=i?'#ffba71':'#64e0c9';c.fill()});
+}
+function stop(){cancelAnimationFrame(frame);frame=null;$('play').textContent='Play'}
+function tick(now){$('time').value=Math.min(240,Math.floor((now-origin)/50));render();if(+$('time').value<240)frame=requestAnimationFrame(tick);else stop()}
+$('play').onclick=()=>{if(frame)return stop();if(+$('time').value===240)$('time').value=0;origin=performance.now()-50*+$('time').value;$('play').textContent='Pause';frame=requestAnimationFrame(tick)};
+$('event').onclick=()=>{stop();$('time').value=80;render()};
+$('time').oninput=()=>{stop();render()};
+for(const id of ['scene','speed','delay','hold'])$(id).onchange=load;
+window.onresize=render;load();
+</script></html>
