@@ -13,9 +13,9 @@
 | Can releasing CANCEL restart control? | Neither mode restarts during 100 subsequent input updates with SCC off and no new enable event. |
 | What if inputs arrive together? | Both flags are off after CANCEL with SCC off in 64 combinations of mode, wheel, gas, brake, permanent steering fault and CAN validity. Some cases also contain independent disengagement conditions. |
 | What if SCC still shows engaged? | With the factory configuration, the stock lateral flag stays on while the SCC report remains on in tests lasting 1, 2, 10 and 100 updates. The display marks cancellation requested and flags the conflicting SCC report. The delays are generated examples. |
-| What if SET is pressed again before MAIN is cycled? | A fresh, permitted SCC engagement in factory mode or SET release in openpilot mode can re-engage the stock flags while the preview selection stays off. Neither example results from CANCEL release alone. |
+| What if SET or RESUME is pressed again before MAIN is cycled? | A fresh, permitted SCC engagement in factory mode or SET/RESUME release in openpilot mode can re-engage the stock flags while the preview selection stays off. Neither example results from CANCEL release alone. |
 
-**Open design issue.** The display study assumes a new MAIN cycle after CANCEL. The stock system accepts another speed engagement without that cycle. Any future display must distinguish the driver's selection, reported lateral activity and current speed owner, even when they disagree. A pending cancellation cannot be labeled as confirmed shutdown.
+**Open design issue.** The display study requires a new MAIN cycle after CANCEL. The stock system accepts another speed engagement without that cycle. Any future display must distinguish the driver's selection, reported lateral activity and current speed owner, even when they disagree. A pending cancellation cannot be labeled as confirmed shutdown.
 
 ## Evidence needed before a release decision
 

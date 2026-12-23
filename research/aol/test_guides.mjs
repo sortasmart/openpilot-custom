@@ -41,7 +41,7 @@ assert.equal(status('goal'), 'Steer by hand');
 assert.equal(status('wheel'), 'Detected');
 assert.equal(status('lateral'), 'Requested');
 assert.equal(status('speed'), 'Hyundai SCC');
-const lengths = [4,5,5,4,7,8,4,5,4,5,6];
+const lengths = [4,5,5,4,7,8,4,5,4,5,6,7];
 assert.equal(el('scenario').children.length, lengths.length);
 for (const [i, length] of lengths.entries()) {
   choose(i);
@@ -67,9 +67,15 @@ for (const [i, length] of lengths.entries()) {
       assert.equal(status('goal'), step===(i===4?3:i===7?2:1)?'Cancel both':'Stay off');
       assert.equal(status('selection'),'Off');
       assert.equal(status('lateral'),'Off');
-      assert.equal(status('speed'),i===10 && step<3?'SCC still reported':'Manual');
+      assert.equal(status('speed'),i===10 && step<3?'SCC reported on':'Manual');
     }
-    if (i===10 && step===5) {
+    if (i===11 && step===3) {
+      assert.equal(status('selection'),'Off');
+      assert.equal(status('lateral'),'Off');
+      assert.equal(status('speed'),'SCC reported on');
+      assert.equal(status('goal'),'MAIN cycle required');
+    }
+    if ((i===11 && step===6) || (i===10 && step===5)) {
       assert.equal(status('lateral'),'Requested');
       assert.equal(status('speed'),'Manual');
     }
@@ -114,6 +120,6 @@ assert.equal(status('wheel'), 'Detected');
 assert.equal(status('lateral'), 'Requested');
 el('switches').children[4].onclick();
 assert.equal(status('lateral'), 'Off');
-assert.equal(status('speed'),'SCC still reported');
+assert.equal(status('speed'),'SCC reported on');
 assert.equal(el('switches').children.length, 11);
-console.log('Passed 11 guides, 57 steps, 11 manual controls and combined overrides');
+console.log('Passed 12 guides, 64 steps, 11 manual controls and combined overrides');

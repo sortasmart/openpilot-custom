@@ -31,7 +31,9 @@ fictional input; no commands are emitted to engage or resume ACC.
 | Lost input, fault, or driver not ready | Unavailable | Unknown |
 | Explicit MAIN off then on, valid sample without override | Requested | Reported speed mode |
 
-CANCEL requests shutdown of both lateral assistance and speed control for either speed preference. Button release alone never reselects assistance. The preview keeps the parked preference unchanged. A simulated MAIN off/on cycle allows a fresh lateral selection without starting speed control.
+CANCEL requests shutdown of both lateral assistance and speed control for either speed preference. Button release alone never reselects assistance. The preview keeps the parked preference unchanged. The preview requires a clean MAIN off/on cycle for a fresh lateral selection. A new SET or RESUME alone leaves the preview deselected. Stock engagement can disagree with that selection. Guide 12 illustrates this distinction.
+
+The [2022 Palisade owner’s manual, pages 5-154 and 5-155](https://www.carmanualsonline.info/hyundai-palisade-2022-owners-manual/49) distinguishes temporary cancellation from switching cruise off. Treat MAIN and CANCEL as separate inputs.
 
 Only a valid, fault-free MAIN off sample with the driver ready, ACC disengaged and no override clears the mock suspension. A conflicting report keeps it latched even if MAIN immediately returns. This affects the display only and this is intentionally not a
 real vehicle re-engagement procedure. The fixture's separate parked study
@@ -90,7 +92,7 @@ shows an unknown selection when input is invalid. Scenario 4 reconstructs
 the observed signal sequence without embedding raw driving data. Other
 scenarios are illustrative. The exercise does not simulate vehicle motion.
 
-The eleven guides pair editorial product expectations with the revised
+The twelve guides pair editorial product expectations with the revised
 display model. Custom sequences intentionally have no predetermined goal.
 The simulator opens on the manual-speed example. The summary chart uses only
 aggregate observations above 2 m/s with cruise available. No raw route

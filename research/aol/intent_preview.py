@@ -29,7 +29,7 @@ class SpeedDisplay(str, Enum):
     MANUAL = "Manual speed (preview)"
     STOCK_ACC = "Stock ACC reported engaged (preview)"
     OVERRIDE = "Driver override (preview)"
-    SCC_REPORTED = "SCC still reported after CANCEL"
+    SCC_REPORTED = "SCC reported on after CANCEL"
     UNKNOWN = "Speed status unavailable"
 
 

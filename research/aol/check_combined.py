@@ -97,15 +97,36 @@ class Combined(unittest.TestCase):
       self.assertEqual(b.step(), (False, False))
       self.assertEqual(b.preview.speed, SpeedDisplay.MANUAL)
 
-  def test_fresh_set_before_main_cycle_exposes_stock_preview_difference(self):
+  def test_set_and_resume_while_main_remains_on(self):
+    for op in (True, False):
+      self.select(op)
+      for button in ("decelCruise", "accelCruise"):
+        with self.subTest(op=op, button=button):
+          b = self.next_session()
+          b.engage()
+          b.step(button="cancel", pressed=True)
+          self.assertEqual(b.step(), (False, False))
+          self.assertEqual(b.step(button=button, pressed=True), (False, False))
+          self.assertEqual(b.step(button=button, scc=not op), (True, op))
+          self.assertFalse(b.preview.selected)
+          self.assertTrue(b.preview.cancelled)
+          if not op:
+            self.assertEqual(b.preview.speed, SpeedDisplay.SCC_REPORTED)
+          b.step(main=False)
+          self.assertEqual(b.step(button="mainCruise", pressed=True), (False, False))
+          self.assertEqual(b.preview.lateral, LateralDisplay.REQUESTED)
+          self.assertEqual(b.preview.speed, SpeedDisplay.MANUAL)
+
+  def test_cancel_when_main_also_turns_off(self):
     for op in (True, False):
       b = self.select(op)
       b.engage()
-      b.step(button="cancel", pressed=True)
-      b.step()
-      self.assertEqual(b.step(button="decelCruise", scc=not op), (True, op))
+      self.assertEqual(b.step(main=False, button="cancel", pressed=True), (False, False))
       self.assertFalse(b.preview.selected)
-      self.assertTrue(b.preview.cancelled)
+      self.assertEqual(b.step(main=False), (False, False))
+      self.assertEqual(b.step(button="mainCruise", pressed=True), (False, False))
+      self.assertTrue(b.preview.selected)
+      self.assertEqual(b.preview.speed, SpeedDisplay.MANUAL)
 
   def test_cancel_with_concurrent_inputs(self):
     for op in (True, False):
