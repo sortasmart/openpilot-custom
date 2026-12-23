@@ -1,23 +1,158 @@
-name: Palisade speed setting
+name: Palisade speed setting and v1.0 regression tests
+
 on:
   push:
-    paths:
-      - 'openpilot/selfdrive/ui/layouts/settings/developer.py'
-      - 'tools/sortasmart/test_speed_setting.py'
-      - '.github/workflows/palisade-speed.yml'
-  pull_request:
-  workflow_dispatch:
+    branches: [palisade-speed-v1.0]
 
 permissions:
   contents: read
 
+concurrency:
+  group: palisade-speed
+  cancel-in-progress: false
+
+env:
+  CI: '1'
+  PYTHONDONTWRITEBYTECODE: '1'
+  GIT_LFS_SKIP_SMUDGE: '1'
+
 jobs:
-  settings:
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+  safety:
+    name: Stock safety unit tests and coverage gate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
+          submodules: recursive
           persist-credentials: false
-      - name: Test the settings dialog with simulated device services
-        run: python3 -B tools/sortasmart/test_speed_setting.py -v
+      - name: Verify feature commit and pinned driving source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code 8773a6b3f7a92479638e2e97829a10d067f61e27 HEAD -- . \
+            ':(exclude)openpilot/selfdrive/ui/layouts/settings/developer.py' \
+            ':(exclude)tools/sortasmart/**' ':(exclude).github/workflows/palisade-speed.yml'
+          test "$(git -C opendbc_repo rev-parse HEAD)" = 66b4002800e30b0ca28f91f73e7dd872da147c76
+          git submodule status --recursive
+          # Compare raw checkout bytes; stock uses its own LFS client, not the runner's global Git LFS filter.
+          git config --local filter.lfs.process ""
+          git config --local filter.lfs.clean cat
+          git config --local filter.lfs.smudge cat
+          git config --local filter.lfs.required false
+          git status --short
+          test -z "$(git status --porcelain)"
+      - name: Set up pinned Python and uv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv-tool"
+          "$RUNNER_TEMP/uv-tool/bin/pip" install uv==0.14.0
+          "$RUNNER_TEMP/uv-tool/bin/uv" python install 3.12.13
+          echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
+          gcc --version
+      - name: Install frozen safety-test dependencies
+        working-directory: opendbc_repo
+        run: uv sync --frozen --python 3.12.13 --extra testing --no-default-groups
+      - name: Run upstream safety unit suite with undefined-behavior sanitizer
+        working-directory: opendbc_repo
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD"
+          python --version
+          cd opendbc/safety/tests
+          SAFETY_COVERAGE=0 python -m unittest discover -s .
+      - name: Run coverage-instrumented upstream unit suite
+        working-directory: opendbc_repo
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD"
+          cd opendbc/safety/tests
+          rm -f ./libsafety/*.gcda ./libsafety/*.gcno
+          SAFETY_COVERAGE=1 python -m unittest discover -s .
+      - name: Enforce upstream 100 percent line and branch coverage gate
+        working-directory: opendbc_repo
+        run: |
+          source .venv/bin/activate
+          cd opendbc/safety/tests
+          gcovr -r ../ --gcov-executable gcov -d --fail-under-line=100 --fail-under-branch=100 --txt-metric branch -e '^libsafety'
+      - name: Report unchanged tracked source
+        if: always()
+        run: git diff --exit-code
+
+  replay:
+    name: Palisade configuration, simulations and process replay
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      RAYLIB_BACKEND: headless
+      GIT_CONFIG_COUNT: '1'
+      GIT_CONFIG_KEY_0: lfs.fetchexclude
+      GIT_CONFIG_VALUE_0: openpilot/selfdrive/modeld/models/big_driving_tinygrad.pkl
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          submodules: recursive
+          persist-credentials: false
+      - name: Verify feature commit and pinned driving source
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git diff --exit-code 8773a6b3f7a92479638e2e97829a10d067f61e27 HEAD -- . \
+            ':(exclude)openpilot/selfdrive/ui/layouts/settings/developer.py' \
+            ':(exclude)tools/sortasmart/**' ':(exclude).github/workflows/palisade-speed.yml'
+          test "$(git -C opendbc_repo rev-parse HEAD)" = 66b4002800e30b0ca28f91f73e7dd872da147c76
+          git submodule status --recursive
+          # Compare raw checkout bytes; stock uses its own LFS client, not the runner's global Git LFS filter.
+          git config --local filter.lfs.process ""
+          git config --local filter.lfs.clean cat
+          git config --local filter.lfs.smudge cat
+          git config --local filter.lfs.required false
+          git status --short
+          test -z "$(git status --porcelain)"
+      - name: Set up pinned Python and uv
+        run: |
+          python3 -m venv "$RUNNER_TEMP/uv-tool"
+          "$RUNNER_TEMP/uv-tool/bin/pip" install uv==0.14.0
+          "$RUNNER_TEMP/uv-tool/bin/uv" python install 3.12.13
+          echo "$RUNNER_TEMP/uv-tool/bin" >> "$GITHUB_PATH"
+      - name: Install frozen openpilot dependencies
+        run: uv sync --frozen --all-extras --python 3.12.13
+      - name: Test speed settings and pinned Palisade configuration
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/opendbc_repo"
+          python -B tools/sortasmart/test_speed_setting.py -v
+          python -B tools/sortasmart/test_speed_integration.py -v
+      - name: Build native test targets
+        timeout-minutes: 12
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/msgq_repo"
+          scons --cache-disable -j4 openpilot/common openpilot/cereal msgq_repo openpilot/selfdrive/controls/lib/longitudinal_mpc_lib
+      - name: Run stock driving-state and cruise-speed simulations
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/msgq_repo"
+          python -m unittest openpilot.selfdrive.selfdrived.tests.test_state_machine openpilot.selfdrive.car.tests.test_cruise_speed
+      - name: Run stock following-distance and lead replay tests
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/msgq_repo"
+          python -m unittest openpilot.selfdrive.controls.tests.test_following_distance openpilot.selfdrive.controls.tests.test_leads
+      - name: Download upstream model and test assets
+        timeout-minutes: 8
+        run: |
+          source .venv/bin/activate
+          python lfs.py install
+          python lfs.py pull
+      - name: Build feature branch for full process replay
+        timeout-minutes: 18
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/msgq_repo"
+          scons --cache-disable -j4
+      - name: Run upstream process replay
+        timeout-minutes: 20
+        run: |
+          source .venv/bin/activate
+          export PYTHONPATH="$PWD:$PWD/msgq_repo"
+          python openpilot/selfdrive/test/process_replay/test_processes.py -j2
