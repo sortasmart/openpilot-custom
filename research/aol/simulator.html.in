@@ -65,19 +65,20 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 <div aria-live="polite"><div class="line"><h2 id="event"></h2><span class="muted" id="position"></span></div>
 <div class="stats">
 <div class="stat"><small>MAIN selection</small><strong id="selection"></strong></div>
+<div class="stat"><small>Wheel input</small><strong id="wheel"></strong></div>
 <div class="stat"><small>Speed status</small><strong id="speed"></strong></div>
 </div>
 <div class="comparison">
 <article><small>Product goal</small><strong id="goal"></strong><p id="assumption"></p></article>
-<article><small>Current preview</small><strong id="lateral"></strong><p>Display only. Steering activity is not measured.</p></article>
+<article><small>AOL request</small><strong id="lateral"></strong><p>A request does not confirm active steering.</p></article>
 </div>
 <div id="observed" hidden><small>Recorded Palisade baseline · separate from simulation</small><p id="finding"></p></div>
 <div id="note"><b id="reason"></b><p id="detail"></p></div></div>
 <div class="actions"><button id="back">Back</button><button class="primary" id="next">Next step</button><button id="reset">Reset</button><span id="mode" class="muted"></span></div>
 </section>
-<aside class="box"><h2>Simulated inputs</h2><p class="muted">Change any switch to explore a custom sequence. Each change adds one sample.</p><div id="switches"></div></aside></div>
+<aside class="box"><h2>Simulated inputs</h2><p class="muted">Change any switch to explore a custom sequence. Each change adds one sample. The accelerator preference applies only to this preview.</p><div id="switches"></div></aside></div>
 <section class="box history"><div class="line"><h2>Sample history</h2><span class="muted">Newest first · up to 8 samples</span></div>
-<table><thead><tr><th>Event</th><th>MAIN</th><th>SCC</th><th>Selection</th><th>Lateral preview</th><th>Speed</th></tr></thead><tbody id="history"></tbody></table></section>
+<table><thead><tr><th>Event</th><th>MAIN</th><th>SCC</th><th>Wheel input</th><th>AOL request</th><th>Speed</th></tr></thead><tbody id="history"></tbody></table></section>
 <section class="box evidence">
 <small>Palisade observations · 203 qualifying segments</small>
 <h2>What changed after a pedal press?</h2>
@@ -91,7 +92,7 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 <div class="bar" aria-hidden="true"><i></i><i></i></div>
 <div class="keys"><span><i></i>Brake · 9,964</span><span><i></i>Accelerator · 15,502</span><span><i></i>Neither · 55,922</span></div>
 <p class="muted">Summary logs with factory cruise configured. Each pedal press can span many samples. The data does not identify driver intent or distinguish routine braking from urgent intervention. Five segments were excluded by the vehicle and controller filter.</p></section>
-<footer>MAIN represents cruise availability. SCC means Hyundai Smart Cruise Control. These examples model display behavior only. They do not establish whether steering is active or safe. No connection to your vehicle is required.</footer>
+<footer>Wheel input represents a simulated driver torque signal. MAIN represents cruise availability. SCC means Hyundai Smart Cruise Control. These examples model display behavior only. They do not establish whether steering is active or safe. No connection to your vehicle is required.</footer>
 </main>
 <script>
 const rows=/*ROWS*/, labels=/*LABELS*/;
@@ -100,18 +101,21 @@ const scenarios=[
 ['Brake while using cruise',[['Cruise engaged',3],['Brake pressed, SCC disengaged',5],['Brake released',1],['MAIN off',0],['MAIN on again',1]]],
 ['Accelerator with manual speed',[['MAIN on',1],['Accelerator pressed',9],['Accelerator released',1],['MAIN off',0],['MAIN on again',1]]],
 ['MAIN off with delayed SCC report',[['Cruise engaged',3],['MAIN off, first delayed sample',2],['Second delayed sample',2],['SCC status settles',0]]],
-['Cancel and steering override',[['Cruise engaged',3],['Cancel pressed',17],['Cancel released',1],['MAIN off',0],['MAIN on',1],['Driver steering override',33],['Override released',1]]],
+['Steer by hand with SCC engaged',[['Hyundai SCC engaged',3],['Driver steering input',35],['Steering input released',3],['Cancel pressed, SCC off',17],['Cancel released',1],['MAIN off',0],['MAIN on, manual speed',1]]],
 ['Signal loss and recovery',[['MAIN on',1],['Signal lost',257],['Signal restored',1],['MAIN off',0],['MAIN on',1],['Driver unavailable',129],['Driver ready again',1],['Fault reported',65]]],
 ['Accelerator with SCC engaged',[['Hyundai SCC engaged',3],['Accelerator pressed, SCC still reported',11],['Accelerator released',3],['MAIN off',0]]],
-['Brake followed by cancel',[['MAIN on',1],['Brake pressed',5],['Cancel during braking',21],['Both released',1],['MAIN off',0]]]
+['Brake followed by cancel',[['MAIN on',1],['Brake pressed',5],['Cancel during braking',21],['Both released',1],['MAIN off',0]]],
+['Accelerator disengagement enabled',[['Preference on, SCC engaged',1027],['Accelerator pressed, SCC off',1033],['Accelerator released',1025],['MAIN off',1024]]],
+['Separate steering disengagement signal',[['SCC engaged',3],['Driver steers',35],['Disengagement reported',545],['Wheel input released',1],['MAIN off',0]]]
 ];
 const lat={OFF:'Off',REQUESTED:'Requested',SUSPENDED:'Suspended',UNAVAILABLE:'Unavailable'};
 const speeds={MANUAL:'Manual',STOCK_ACC:'Hyundai SCC',OVERRIDE:'Override',UNKNOWN:'Unknown'};
 function advance(prior,event){
  const [title,mask]=event;
- const [selected,latch,lateral,speed]=rows[mask+(prior?.latch?512:0)];
+ const [selected,latch,lateral,speed]=rows[mask+(prior?.latch?rows.length/2:0)];
  const choice=mask&256?'Unknown':selected?'Selected':'Off';
- return {title,mask,choice,latch,lateral,speed};
+ const wheel=mask&256?'Unknown':mask&32?'Detected':'None';
+ return {title,mask,choice,latch,lateral,speed,wheel};
 }
 // Editorial expectations for the guided examples only. No target controller.
 const goalCopy=[
@@ -119,14 +123,19 @@ const goalCopy=[
  ['Request lane help','Keep lane help','Keep lane help','Off','Request lane help'],
  ['Request lane help','Keep lane help','Keep lane help','Off','Request lane help'],
  ['Request lane help','Off','Off','Off'],
- ['Request lane help','Driver override','Review required','Off','Request lane help','Driver override','Review required'],
+ ['Request lane help','Steer by hand','Keep lane help','Disengage','Review required','Off','Request lane help'],
  ['Request lane help','Unavailable','Review required','Off','Request lane help','Unavailable','Review required','Unavailable'],
  ['Request lane help','Keep lane help','Keep lane help','Off'],
- ['Request lane help','Keep lane help','Driver override','Review required','Off']
+ ['Request lane help','Keep lane help','Disengage','Review required','Off'],
+ ['Request lane help','Disengage','Review required','Off'],
+ ['Request lane help','Steer by hand','Disengage','Review required','Off']
 ];
 function goalText(index,step){
  if(custom)return ['Custom sequence','Only guided examples have a stated product expectation.'];
  const title=goalCopy[index][step];
+ if(title==='Steer by hand')return [title,'Driver input can coexist with assistance. The wheel remains under driver control.'];
+ if(title==='Disengage')return [title,'This example includes a separate stop request.'];
+ if(title==='Keep lane help' && index===4)return [title,'Releasing the wheel input does not require a new MAIN selection.'];
  if(title==='Keep lane help' && index!==0)return [title,'Assumes ordinary pedal use in this example. This is an unvalidated goal.'];
  if(title==='Driver override'||title==='Review required'||title==='Unavailable')return [title,'This example makes no assumption about resuming assistance.'];
  return [title,title==='Off'?'Turning MAIN off clears the selection.':'MAIN selects lane help independently of cruise speed.'];
@@ -134,16 +143,24 @@ function goalText(index,step){
 const evidence={
  1:'In 49 qualifying brake presses with lateral control initially reported active, both lateral control and Hyundai SCC were reported off about 0.5 seconds later.',
  2:'In 196 qualifying accelerator presses with SCC and lateral control initially reported off, both were still reported off about 0.5 seconds later.',
- 6:'In 22 qualifying accelerator presses with lateral control initially reported active, it stayed reported active across all sampled points. SCC was engaged at both ends. The preview suspends the request instead.'
+ 4:'Your Palisade reported steering input and active lateral control together in 918 matched samples across 44 segments. These flags do not measure effort or steering torque.',
+ 9:'The separate steering disengagement flag was absent in all 81,353 matched moving samples. This example is synthetic.',
+ 6:'In 22 qualifying accelerator presses with lateral control initially reported active, it stayed reported active across all sampled points. SCC was engaged at both ends.'
 };
 function explain(s){
  const m=s.mask;
  if(s.lateral==='UNAVAILABLE')return ['Preview unavailable','Missing data, a fault or driver unavailability takes priority. Restoring the signal alone does not restore the request.'];
  if(!(m&1)&&(m&2))return ['MAIN is off but SCC still reports engagement','The preview clears the selection immediately and marks speed unknown until the reports agree.'];
  if(!(m&1))return ['MAIN clears the selection',s.latch?'An override is still present. This sample cannot reset the suspension.':'The simulated request is off. A clean MAIN-off sample clears any previous suspension.'];
- if(m&48)return ['Driver override','Cancel or steering override suspends the preview. The MAIN selection remains visible.'];
- if(m&12)return ['Pedal input suspends the preview','The preview retains the selection. Pedal signals alone cannot establish whether the driver needs to take over.'];
- if(s.latch)return ['Selection retained, request suspended','Releasing a pedal or clearing an interruption does not restore the request. In this simulation a clean MAIN off/on cycle resets it.'];
+ if(m&16)return ['Cancel suspends the request','Cancel is a separate disengagement input. Steering by hand alone does not have this effect.'];
+ if(m&4)return ['Brake suspends the request','The selection stays visible. Continued lane assistance during braking remains an unvalidated goal.'];
+ if(m&512)return ['Explicit disengagement','This signal suspends the request even if the driver is also turning the wheel. Normal steering input alone does not do this.'];
+ if((m&8)&&(m&1024))return ['Accelerator disengagement enabled','This simulated preference suspends the request on accelerator use. It does not change your Comma settings.'];
+ if(s.latch)return ['Request remains suspended','A prior interruption still applies. In this display model, a clean MAIN off/on cycle clears the suspension.'];
+ if((m&32)&&(m&8))return ['Steering and speed overrides','Both inputs are present. The lane request remains selected while the driver controls speed.'];
+ if(m&32)return ['Steering input is distinct from disengagement','Steering by hand leaves the lane request and reported speed mode unchanged. The driver can steer even while assistance is engaged.'];
+ if(m&8)return ['The driver controls speed',m&2?'SCC still reports engagement. With accelerator disengagement off, the lane request stays selected.':'There is no reported SCC engagement. The independent lane request is a product concept only.'];
+ if(m&1024)return ['Simulated preference enabled','Pressing the accelerator will suspend the request in this example.'];
  return ['Lane preference and speed are separate',m&2?'Hyundai SCC reports engagement. The lane preference stays selected independently.':'MAIN selects the lane preference while the driver manages speed. Requested does not mean the car is steering.'];
 }
 const el=id=>document.getElementById(id);
@@ -167,20 +184,21 @@ function render(){
  const finding=custom?'':evidence[el('scenario').selectedIndex];
  el('observed').hidden=!finding;
  el('finding').textContent=finding||'';
+ stat('wheel',s.wheel,'');
  stat('selection',s.choice,s.choice==='Selected'?'on':'');
  stat('lateral',lat[s.lateral],s.lateral==='REQUESTED'?'on':s.lateral==='OFF'?'':'warn');
  stat('speed',speeds[s.speed],['UNKNOWN','OVERRIDE'].includes(s.speed)?'warn':'');
  [el('reason').textContent,el('detail').textContent]=explain(s);
  Array.from(el('switches').children).forEach((btn,i)=>btn.setAttribute('aria-pressed',String(!!(s.mask&(1<<i)))));
  el('history').replaceChildren();
- stack.slice(-8).reverse().forEach(r=>{const tr=document.createElement('tr');for(const v of [r.title,r.mask&1?'On':'Off',r.mask&2?'On':'Off',r.choice,lat[r.lateral],speeds[r.speed]]){const td=document.createElement('td');td.textContent=v;tr.append(td)}el('history').append(tr)});
+ stack.slice(-8).reverse().forEach(r=>{const tr=document.createElement('tr');for(const v of [r.title,r.mask&1?'On':'Off',r.mask&2?'On':'Off',r.wheel,lat[r.lateral],speeds[r.speed]]){const td=document.createElement('td');td.textContent=v;tr.append(td)}el('history').append(tr)});
 }
 scenarios.forEach(([name],i)=>el('scenario').add(new Option((i+1)+' · '+name,i)));
 labels.forEach((label,i)=>{const b=document.createElement('button');b.className='row';b.textContent=label;b.append(document.createElement('i'));b.onclick=()=>flip(i);el('switches').append(b)});
 el('scenario').onchange=el('reset').onclick=()=>jump(0);
 el('next').onclick=()=>jump(stack.length);
 el('back').onclick=()=>{stack.pop();custom=stack.at(-1).custom;render()};
-el('scenario').selectedIndex=1;
+el('scenario').selectedIndex=4;
 jump(1);
 </script>
 </html>

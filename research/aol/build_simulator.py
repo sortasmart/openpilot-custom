@@ -6,9 +6,10 @@ import sys
 from intent_preview import Preview, Sample, observe
 
 FIELDS = ('main', 'stock_acc_reported_engaged', 'brake', 'accelerator', 'cancel',
-          'steering_override', 'fault', 'driver_ready', 'valid')
+          'steering_input', 'fault', 'driver_ready', 'valid', 'steering_disengage', 'disengage_on_accelerator')
 LABELS = ('MAIN available', 'Hyundai SCC engaged', 'Brake', 'Accelerator', 'Cancel',
-          'Steering override', 'Fault', 'Driver unavailable', 'Signal lost')
+          'Driver steering input', 'Fault', 'Driver unavailable', 'Signal lost',
+          'Steering disengagement', 'Disengage on accelerator')
 
 
 def sample(mask):
@@ -20,8 +21,9 @@ def sample(mask):
 
 def table():
     rows = []
-    for i in range(1024):
-        state = observe(Preview(requires_rearm=i >= 512), sample(i & 511))
+    size = 1 << len(FIELDS)
+    for i in range(2 * size):
+        state = observe(Preview(requires_rearm=i >= size), sample(i % size))
         rows.append([state.selected, state.requires_rearm, state.lateral.name, state.speed.name])
     return rows
 

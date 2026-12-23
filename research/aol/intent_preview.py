@@ -40,7 +40,9 @@ class Sample:
     brake: bool = False
     accelerator: bool = False
     cancel: bool = False
-    steering_override: bool = False
+    steering_input: bool = False
+    steering_disengage: bool = False
+    disengage_on_accelerator: bool = False
     fault: bool = False
     driver_ready: bool = True
     valid: bool = True
@@ -59,13 +61,16 @@ class Preview:
 def observe(previous: Preview, sample: Sample) -> Preview:
     """Describe driver intent only; never decide whether steering is permitted."""
     unavailable = not sample.valid or sample.fault or not sample.driver_ready
-    interrupted = (sample.brake or sample.accelerator or sample.cancel
-                   or sample.steering_override)
+    interrupted = (sample.brake or sample.cancel or sample.steering_disengage
+                   or (sample.accelerator and sample.disengage_on_accelerator))
+    # An ordinary wheel input changes the input label only. A prior suspension
+    # still needs a clean MAIN-off sample, with no wheel or pedal input.
+    clean_off = not (sample.main or sample.steering_input or sample.accelerator or interrupted)
     # The selection and current request status are independent. A valid MAIN
     # off observation clears the selection; an interruption never auto-recovers.
     conflict = not sample.main and sample.stock_acc_reported_engaged
     rearm = previous.requires_rearm or interrupted or unavailable or conflict
-    if not sample.main and not unavailable and not conflict and not interrupted:
+    if clean_off and not unavailable and not conflict:
         rearm = False
 
     if unavailable:
@@ -81,7 +86,7 @@ def observe(previous: Preview, sample: Sample) -> Preview:
     # on SET/RESUME. Unknown and override states take precedence.
     if unavailable or conflict:
         speed = SpeedDisplay.UNKNOWN
-    elif interrupted:
+    elif interrupted or sample.accelerator:
         speed = SpeedDisplay.OVERRIDE
     elif sample.main and sample.stock_acc_reported_engaged:
         speed = SpeedDisplay.STOCK_ACC
@@ -123,8 +128,8 @@ class PreviewTests(unittest.TestCase):
         self.assertEqual(result.speed, SpeedDisplay.MANUAL)
         self.assertEqual(result.lateral, LateralDisplay.REQUESTED)
 
-    def test_any_override_suspends_and_release_does_not_rearm(self):
-        for name in ("brake", "accelerator", "cancel", "steering_override"):
+    def test_disengagement_suspends_and_release_does_not_rearm(self):
+        for name in ("brake", "cancel", "steering_disengage"):
             with self.subTest(name=name):
                 requested = observe(Preview(), Sample(main=True))
                 result = observe(requested, Sample(main=True, **{name: True}))
@@ -169,13 +174,15 @@ class PreviewTests(unittest.TestCase):
 
     def test_exhaustive_current_sample_suppresses_request_on_interruption(self):
         keys = ("main", "stock_acc_reported_engaged", "brake", "accelerator",
-                "cancel", "steering_override", "fault", "driver_ready", "valid")
+                "cancel", "steering_disengage", "fault", "driver_ready", "valid",
+                "steering_input", "disengage_on_accelerator")
         for bits in product((False, True), repeat=len(keys)):
             sample = Sample(**dict(zip(keys, bits)))
             for prior in (Preview(), Preview(requires_rearm=True)):
                 result = observe(prior, sample)
-                if (not sample.main or sample.brake or sample.accelerator
-                    or sample.cancel or sample.steering_override or sample.fault
+                if (not sample.main or sample.brake
+                    or (sample.accelerator and sample.disengage_on_accelerator)
+                    or sample.cancel or sample.steering_disengage or sample.fault
                     or not sample.driver_ready or not sample.valid
                     or prior.requires_rearm):
                     self.assertNotEqual(result.lateral, LateralDisplay.REQUESTED)

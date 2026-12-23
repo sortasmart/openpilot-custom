@@ -67,13 +67,14 @@ class ProductAcceptanceTests(unittest.TestCase):
                     Sample(main=True),
                 )
                 self.assertTrue(before.selected and during.selected and after.selected)
-                self.assertEqual(during.lateral, LateralDisplay.SUSPENDED)
-                self.assertEqual(after.lateral, LateralDisplay.SUSPENDED)
+                expected = LateralDisplay.SUSPENDED if pedal == "brake" else LateralDisplay.REQUESTED
+                self.assertEqual(during.lateral, expected)
+                self.assertEqual(after.lateral, expected)
                 self.assertEqual(during.speed, SpeedDisplay.OVERRIDE)
                 self.assertEqual(after.speed, SpeedDisplay.MANUAL)
 
-    def test_cancel_and_steering_override_remain_suspended_after_release(self):
-        for interruption in ("cancel", "steering_override"):
+    def test_cancel_and_steering_disengage_remain_suspended_after_release(self):
+        for interruption in ("cancel", "steering_disengage"):
             with self.subTest(interruption=interruption):
                 states = trace(
                     Sample(main=True),
@@ -81,6 +82,30 @@ class ProductAcceptanceTests(unittest.TestCase):
                     Sample(main=True, stock_acc_reported_engaged=True),
                 )
                 self.assertEqual(states[-1].lateral, LateralDisplay.SUSPENDED)
+
+    def test_steering_input_does_not_change_speed_or_request(self):
+        for engaged in (False, True):
+            base = Sample(main=True, stock_acc_reported_engaged=engaged)
+            before, during, after = trace(base, replace(base, steering_input=True), base)
+            self.assertEqual(during, before)
+            self.assertEqual(after, before)
+            self.assertEqual(after.lateral, LateralDisplay.REQUESTED)
+
+    def test_accelerator_option_and_release(self):
+        for disengage in (False, True):
+            base = Sample(main=True, stock_acc_reported_engaged=True, disengage_on_accelerator=disengage)
+            _, during, after = trace(base, replace(base, accelerator=True), base)
+            self.assertEqual(during.speed, SpeedDisplay.OVERRIDE)
+            self.assertEqual(after.speed, SpeedDisplay.STOCK_ACC)
+            self.assertEqual(during.requires_rearm, disengage)
+            self.assertEqual(after.requires_rearm, disengage)
+
+    def test_temporary_inputs_never_clear_a_prior_suspension(self):
+        for event in ({"brake": True}, {"cancel": True}, {"steering_disengage": True},
+                      {"valid": False}, {"fault": True}, {"driver_ready": False}):
+            states = trace(Sample(main=True, **event), Sample(main=True, steering_input=True),
+                           Sample(main=True, accelerator=True), Sample(main=True))
+            self.assertTrue(all(s.lateral == LateralDisplay.SUSPENDED for s in states[1:]))
 
     def test_invalid_main_off_sample_does_not_clear_previous_interruption(self):
         states = trace(
@@ -136,9 +161,9 @@ class ProductAcceptanceTests(unittest.TestCase):
             self.assertEqual(states[-1].lateral, LateralDisplay.SUSPENDED)
 
     def test_main_off_during_override_does_not_clear_suspension(self):
-        for name in ("brake", "accelerator", "cancel", "steering_override"):
+        for name in ("brake", "accelerator", "cancel", "steering_disengage", "steering_input"):
             off = Sample(**{name: True})
-            states = trace(Sample(main=True), off, Sample(main=True), Sample(), Sample(main=True))
+            states = trace(Sample(main=True, brake=True), off, Sample(main=True), Sample(), Sample(main=True))
             self.assertEqual(states[1].lateral, LateralDisplay.OFF)
             self.assertEqual(states[2].lateral, LateralDisplay.SUSPENDED)
             self.assertEqual(states[4].lateral, LateralDisplay.REQUESTED)
@@ -151,7 +176,7 @@ class ProductAcceptanceTests(unittest.TestCase):
             self.assertTrue(before.selected and during.selected and after.selected)
             self.assertEqual(during.speed, SpeedDisplay.OVERRIDE)
             self.assertEqual(after.speed, before.speed)
-            self.assertEqual(after.lateral, LateralDisplay.SUSPENDED)
+            self.assertEqual(after.lateral, LateralDisplay.SUSPENDED if pedal == "brake" else LateralDisplay.REQUESTED)
             self.assertEqual(after.preference, preference)
 
     def test_study_preference_never_changes_reported_drive_status(self):
@@ -183,9 +208,9 @@ class ProductAcceptanceTests(unittest.TestCase):
                     choose_preference(original, sample, SpeedPreference.OPENPILOT)
 
     def test_no_automatic_display_rearm_across_all_interruption_sequences(self):
-        events = ("brake", "accelerator", "cancel", "steering_override", "fault")
+        events = ("brake", "cancel", "steering_disengage", "fault", "steering_input", "accelerator", "disengage_on_accelerator")
         for bits in product((False, True), repeat=len(events)):
-            if not any(bits):
+            if not (any(bits[:4]) or (bits[5] and bits[6])):
                 continue
             interrupted = Sample(main=True, **dict(zip(events, bits)))
             states = trace(Sample(main=True), interrupted,

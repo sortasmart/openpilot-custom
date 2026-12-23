@@ -22,9 +22,11 @@ runInNewContext(page.split('<script>')[1].split('</script>')[0], {document, Opti
 const status = key => el(key).textContent;
 const click = key => el(key).onclick();
 const choose = i => { el('scenario').selectedIndex = i; el('scenario').onchange(); };
-assert.equal(status('goal'), 'Keep lane help');
-assert.equal(status('lateral'), 'Suspended');
-const lengths = [4,5,5,4,7,8,4,5];
+assert.equal(status('goal'), 'Steer by hand');
+assert.equal(status('wheel'), 'Detected');
+assert.equal(status('lateral'), 'Requested');
+assert.equal(status('speed'), 'Hyundai SCC');
+const lengths = [4,5,5,4,7,8,4,5,4,5];
 assert.equal(el('scenario').children.length, lengths.length);
 for (const [i, length] of lengths.entries()) {
   choose(i);
@@ -34,14 +36,22 @@ for (const [i, length] of lengths.entries()) {
     assert.equal(el('history').children.length, step+1);
     if ([1,2,6].includes(i) && [1,2].includes(step)) {
       assert.equal(status('goal'), 'Keep lane help');
-      assert.equal(status('lateral'), 'Suspended');
+      assert.equal(status('lateral'), i===1?'Suspended':'Requested');
       assert.equal(status('selection'), 'Selected');
     }
     if (i === 3 && [1,2].includes(step)) {
       assert.equal(status('goal'), 'Off');
       assert.equal(status('speed'), 'Unknown');
     }
-    if (i === 7 && step === 2) assert.equal(status('goal'), 'Driver override');
+    if (i === 4 && step <= 2) {
+      assert.equal(status('lateral'), 'Requested');
+      assert.equal(status('wheel'), step===1?'Detected':'None');
+      assert.equal(status('speed'), 'Hyundai SCC');
+    }
+    if (i === 7 && step === 2) assert.equal(status('goal'), 'Disengage');
+    if ((i===4 && [3,4].includes(step)) || (i===8 && [1,2].includes(step)) || (i===9 && [2,3].includes(step))) {
+      assert.equal(status('lateral'), 'Suspended');
+    }
     if (!el('next').disabled) click('next');
   }
   click('reset');
@@ -54,12 +64,12 @@ for(const button of el('switches').children){
   assert.equal(status('goal'), 'Request lane help');
   assert.equal(el('next').disabled, false);
 }
-console.log('Passed 8 guided scenarios, 42 steps and 9 custom input round trips');
+
 choose(6);
 click('next');
 assert.match(status('finding'), /22 qualifying accelerator/);
 assert.equal(el('observed').hidden, false);
-assert.equal(status('lateral'), 'Suspended');
+assert.equal(status('lateral'), 'Requested');
 el('switches').children[2].onclick();
 assert.equal(el('observed').hidden, true);
 click('back');
@@ -70,3 +80,15 @@ choose(2);
 assert.match(status('finding'), /196 qualifying accelerator/);
 choose(3);
 assert.equal(el('observed').hidden, true);
+
+choose(4);
+click('next');
+assert.match(status('finding'), /918 matched/);
+el('switches').children[3].onclick();
+assert.equal(status('speed'), 'Override');
+assert.equal(status('wheel'), 'Detected');
+assert.equal(status('lateral'), 'Requested');
+el('switches').children[4].onclick();
+assert.equal(status('lateral'), 'Suspended');
+assert.equal(el('switches').children.length, 11);
+console.log('Passed 10 guides, 51 steps, 11 manual controls and combined overrides');

@@ -8,15 +8,16 @@ from intent_preview import Preview, Sample, observe
 class DisplayTests(unittest.TestCase):
     def test_browser_rows(self):
         rows = json.loads(build().split('const rows=')[1].split(', labels=')[0])
-        self.assertEqual(len(rows), 1024)
-        for mask in range(512):
+        self.assertEqual(len(rows), 4096)
+        for mask in range(2048):
             sample = Sample(main=bool(mask & 1), stock_acc_reported_engaged=bool(mask & 2),
                             brake=bool(mask & 4), accelerator=bool(mask & 8), cancel=bool(mask & 16),
-                            steering_override=bool(mask & 32), fault=bool(mask & 64),
-                            driver_ready=not (mask & 128), valid=not (mask & 256))
+                            steering_input=bool(mask & 32), fault=bool(mask & 64),
+                            driver_ready=not (mask & 128), valid=not (mask & 256),
+                            steering_disengage=bool(mask & 512), disengage_on_accelerator=bool(mask & 1024))
             for latched in (False, True):
                 s = observe(Preview(requires_rearm=latched), sample)
-                self.assertEqual(rows[mask + 512 * latched],
+                self.assertEqual(rows[mask + 2048 * latched],
                                  [s.selected, s.requires_rearm, s.lateral.name, s.speed.name])
 
     def test_guide_lag_matches_recorded_sequence(self):
