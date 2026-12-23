@@ -84,3 +84,14 @@ combinations of input flags for each of two suspension histories. The browser
 shows an unknown selection when input is invalid. Scenario 4 reconstructs
 the observed signal sequence without embedding raw driving data. Other
 scenarios are illustrative. The exercise does not simulate vehicle motion.
+
+The eight guides pair editorial product expectations with the unchanged
+display model. Custom sequences intentionally have no predetermined goal.
+The simulator opens on the brake example. The summary chart uses only
+aggregate observations above 2 m/s with cruise available. No raw route
+data is included. Run the additional guide tests with Node 18 or newer
+after generating the HTML.
+
+```sh
+node research/aol/test_guides.mjs ../AOL-simulator.html
+```
