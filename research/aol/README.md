@@ -95,3 +95,18 @@ after generating the HTML.
 ```sh
 node research/aol/test_guides.mjs ../AOL-simulator.html
 ```
+
+## Recorded pedal study
+
+Run `python3 -B research/aol/pedal_study.py < flags.jsonl` for a 50 ms
+pairing tolerance or pass 25 as the first argument for a sensitivity check.
+Each input line is one prefiltered factory-cruise Palisade segment, encoded
+as a JSON array of two timestamp-ordered lists. The first contains rows
+[relative milliseconds, valid and CAN valid, MAIN available, SCC engaged,
+speed above 2 m/s, brake, gas]. The second contains rows [relative
+milliseconds, latActive or null for invalid]. Both use the same time origin.
+No driving logs or vehicle identifiers are stored in this branch.
+
+The displayed observations describe historical 10 Hz software reports.
+The guides keep those observations separate from both the product goal
+and the synthetic preview. They do not infer delivered steering torque.

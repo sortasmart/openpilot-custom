@@ -41,6 +41,9 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 .keys i{display:inline-block;width:11px;height:11px;background:#175d66;border-radius:3px;margin-right:6px}
 .keys span:nth-child(2) i{background:#66b6a8}.keys span:last-child i{background:#e0e8e5}
 @media(max-width:580px){.comparison{grid-template-columns:1fr}.stats{gap:5px}.stat{flex:1}.stat small{font-size:10px}}
+#observed{background:#edf5f1;border-radius:10px;padding:12px 15px;margin:12px 0;font-size:14px}
+#observed small{display:block;color:#226754;margin-bottom:4px}
+#evidenceTable{overflow:auto}
 </style>
 <main>
 <header><b><i></i>Sorta Smart</b><span class="tag">Offline simulation</span></header>
@@ -68,6 +71,7 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 <article><small>Product goal</small><strong id="goal"></strong><p id="assumption"></p></article>
 <article><small>Current preview</small><strong id="lateral"></strong><p>Display only. Steering activity is not measured.</p></article>
 </div>
+<div id="observed" hidden><small>Recorded Palisade baseline · separate from simulation</small><p id="finding"></p></div>
 <div id="note"><b id="reason"></b><p id="detail"></p></div></div>
 <div class="actions"><button id="back">Back</button><button class="primary" id="next">Next step</button><button id="reset">Reset</button><span id="mode" class="muted"></span></div>
 </section>
@@ -76,7 +80,13 @@ button:hover,select:hover{border-color:#08786b;background:#f4faf8}button:disable
 <table><thead><tr><th>Event</th><th>MAIN</th><th>SCC</th><th>Selection</th><th>Lateral preview</th><th>Speed</th></tr></thead><tbody id="history"></tbody></table></section>
 <section class="box evidence">
 <small>Palisade observations · 203 qualifying segments</small>
-<h2>Pedal use appeared in 31.3% of moving samples with MAIN available</h2>
+<h2>What changed after a pedal press?</h2>
+<p>Of 411 qualifying presses, 71 began with lateral control reported active. The other 340 started and ended with that flag off. These are software reports, not measurements of steering torque.</p>
+<div id="evidenceTable"><table><thead><tr><th>Input</th><th>Active 0.5 s before</th><th>Active 0.1 s after</th><th>Active 0.5 s after</th></tr></thead>
+<tbody><tr><td>Brake</td><td>49 of 193</td><td>0 of those 49</td><td>0 of those 49</td></tr>
+<tr><td>Accelerator</td><td>22 of 218</td><td>22 of those 22</td><td>22 of those 22</td></tr></tbody></table></div>
+<p class="muted">Times are approximate, relative to the first sampled press. Each window requires MAIN available, speed above 2 m/s, half a second free of pedal input beforehand, no competing pedal and matched reports. SCC also disengaged in the 49 brake cases and stayed engaged in the 22 accelerator cases. This comparison cannot isolate the effect of either pedal.</p>
+<br><h2>Pedal use appeared in 31.3% of moving samples with MAIN available</h2>
 <p>Of 81,388 valid samples above 2 m/s with MAIN available, 25,466 recorded a pressed pedal. This measures how often the question arises, not how often assistance could continue.</p>
 <div class="bar" aria-hidden="true"><i></i><i></i></div>
 <div class="keys"><span><i></i>Brake · 9,964</span><span><i></i>Accelerator · 15,502</span><span><i></i>Neither · 55,922</span></div>
@@ -121,6 +131,11 @@ function goalText(index,step){
  if(title==='Driver override'||title==='Review required'||title==='Unavailable')return [title,'This example makes no assumption about resuming assistance.'];
  return [title,title==='Off'?'Turning MAIN off clears the selection.':'MAIN selects lane help independently of cruise speed.'];
 }
+const evidence={
+ 1:'In 49 qualifying brake presses with lateral control initially reported active, both lateral control and Hyundai SCC were reported off about 0.5 seconds later.',
+ 2:'In 196 qualifying accelerator presses with SCC and lateral control initially reported off, both were still reported off about 0.5 seconds later.',
+ 6:'In 22 qualifying accelerator presses with lateral control initially reported active, it stayed reported active across all sampled points. SCC was engaged at both ends. The preview suspends the request instead.'
+};
 function explain(s){
  const m=s.mask;
  if(s.lateral==='UNAVAILABLE')return ['Preview unavailable','Missing data, a fault or driver unavailability takes priority. Restoring the signal alone does not restore the request.'];
@@ -149,6 +164,9 @@ function render(){
  el('steps').replaceChildren();
  if(!custom)guide().forEach(([title],i)=>{const btn=document.createElement('button');btn.setAttribute('aria-label','Step '+(i+1)+' · '+title);btn.title=title;btn.className=i===n-1?'now':i<n?'past':'';btn.onclick=()=>jump(i);el('steps').append(btn)});
  [el('goal').textContent,el('assumption').textContent]=goalText(el('scenario').selectedIndex,n-1);
+ const finding=custom?'':evidence[el('scenario').selectedIndex];
+ el('observed').hidden=!finding;
+ el('finding').textContent=finding||'';
  stat('selection',s.choice,s.choice==='Selected'?'on':'');
  stat('lateral',lat[s.lateral],s.lateral==='REQUESTED'?'on':s.lateral==='OFF'?'':'warn');
  stat('speed',speeds[s.speed],['UNKNOWN','OVERRIDE'].includes(s.speed)?'warn':'');

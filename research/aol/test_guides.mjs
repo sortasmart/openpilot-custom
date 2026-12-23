@@ -55,3 +55,18 @@ for(const button of el('switches').children){
   assert.equal(el('next').disabled, false);
 }
 console.log('Passed 8 guided scenarios, 42 steps and 9 custom input round trips');
+choose(6);
+click('next');
+assert.match(status('finding'), /22 qualifying accelerator/);
+assert.equal(el('observed').hidden, false);
+assert.equal(status('lateral'), 'Suspended');
+el('switches').children[2].onclick();
+assert.equal(el('observed').hidden, true);
+click('back');
+assert.equal(el('observed').hidden, false);
+choose(1);
+assert.match(status('finding'), /49 qualifying brake/);
+choose(2);
+assert.match(status('finding'), /196 qualifying accelerator/);
+choose(3);
+assert.equal(el('observed').hidden, true);
